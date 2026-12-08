@@ -1,0 +1,132 @@
+{
+  "_comment": "Known defaults of open-source honeypots. Weights are confidences in [0,1] that a match indicates a honeypot. Add your own decoys' fingerprints here; see README 'Extending signatures'.",
+  "ssh_banners": [
+    {
+      "banner": "SSH-2.0-OpenSSH_6.0p1 Debian-4+deb7u2",
+      "honeypot": "Cowrie",
+      "note": "Cowrie's long-standing built-in default `[ssh] version`",
+      "weight": 0.45
+    },
+    {
+      "banner": "SSH-2.0-OpenSSH_9.2p1 Debian-2+deb12u3",
+      "honeypot": "Cowrie",
+      "note": "`[ssh] version` in Cowrie's shipped cowrie.cfg.dist",
+      "weight": 0.35
+    },
+    {
+      "banner": "SSH-2.0-OpenSSH_5.1p1 Debian-5",
+      "honeypot": "Kippo",
+      "note": "Kippo default banner",
+      "weight": 0.45
+    }
+  ],
+  "hassh_server": [
+    {
+      "hash": "6fa2f18e2061da02d6c8a9009674fa4e",
+      "honeypot": "Cowrie",
+      "note": "Cowrie (Twisted Conch) with stock cowrie.cfg.dist algorithm lists, measured 2026-12",
+      "weight": 0.75
+    }
+  ],
+  "shell_defaults": [
+    {
+      "command": "hostname",
+      "pattern": "^svr04$",
+      "honeypot": "Cowrie",
+      "note": "default `[honeypot] hostname`",
+      "weight": 0.6
+    },
+    {
+      "command": "uname -a",
+      "pattern": "3\\.2\\.0-4-amd64",
+      "honeypot": "Cowrie",
+      "note": "built-in default `[shell] kernel_version`",
+      "weight": 0.5
+    },
+    {
+      "command": "uname -a",
+      "pattern": "6\\.1\\.0-21-amd64 #1 SMP PREEMPT_DYNAMIC Debian 6\\.1\\.90-1 \\(2024-05-03\\)",
+      "honeypot": "Cowrie",
+      "note": "kernel string in Cowrie's shipped cowrie.cfg.dist",
+      "weight": 0.35
+    },
+    {
+      "command": "cat /etc/passwd",
+      "pattern": "^phil:",
+      "honeypot": "Cowrie",
+      "note": "default account `phil` in Cowrie's fake filesystem",
+      "weight": 0.4
+    }
+  ],
+  "suspicious_ports": {
+    "ics": {
+      "ports": [
+        102,
+        502,
+        20000,
+        44818
+      ],
+      "honeypot": "Conpot",
+      "note": "industrial-control protocols exposed on a general-purpose host",
+      "weight": 0.35
+    },
+    "cowrie_defaults": {
+      "ports": [
+        2222,
+        2223
+      ],
+      "honeypot": "Cowrie",
+      "note": "Cowrie's default SSH/Telnet listen ports",
+      "weight": 0.15
+    },
+    "conpot_defaults": {
+      "ports": [
+        2121,
+        5020,
+        6230,
+        8800,
+        10201
+      ],
+      "honeypot": "Conpot",
+      "note": "Conpot's default template listen ports (FTP 2121, Modbus 5020, IPMI 6230, HTTP 8800, S7 10201)",
+      "weight": 0.3
+    }
+  },
+  "service_banners": [
+    {
+      "port_family": "ftp",
+      "pattern": "^220 DiskStation FTP server ready",
+      "honeypot": "Dionaea",
+      "note": "welcome_msg in Dionaea's shipped ftp.yaml",
+      "weight": 0.5
+    },
+    {
+      "port_family": "ftp",
+      "pattern": "^220 Welcome to the ftp service",
+      "honeypot": "Dionaea",
+      "note": "Dionaea FTP module built-in welcome_msg",
+      "weight": 0.45
+    },
+    {
+      "port_family": "http",
+      "pattern": "Last-Modified: Tue, 19 May 1993 09:00:00 GMT",
+      "honeypot": "Conpot",
+      "note": "fixed Last-Modified header in Conpot's default HTTP template",
+      "weight": 0.6
+    },
+    {
+      "port_family": "any",
+      "pattern": "Siemens, SIMATIC, S7-200",
+      "honeypot": "Conpot",
+      "note": "Conpot default template identity string",
+      "weight": 0.55
+    },
+    {
+      "port_family": "any",
+      "pattern": "(?i)\\b(cowrie|dionaea|conpot|kippo|honeypot|t-?pot)\\b",
+      "honeypot": "generic",
+      "note": "service names a honeypot in its own banner",
+      "weight": 0.9
+    }
+  ]
+}

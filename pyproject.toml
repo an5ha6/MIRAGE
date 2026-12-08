@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mirage-profiler"
-version = "0.2.0"
-description = "MIRAGE - Passive Linux Environment Profiler for cybersecurity research"
+version = "0.3.0"
+description = "MIRAGE - passive Linux environment profiler and honeypot realism prober"
 readme = "README.md"
 license = {text = "MIT"}
 authors = [
@@ -27,6 +27,9 @@ requires-python = ">=3.10"
 dependencies = []
 
 [project.optional-dependencies]
+session = [
+    "paramiko>=3.4",
+]
 dev = [
     "pytest>=7.0",
     "pytest-cov>=4.0",
@@ -38,6 +41,9 @@ mirage = "mirage.cli:main"
 [project.urls]
 Homepage = "https://github.com/ahmadanshab7-maker/MIRAGE"
 Repository = "https://github.com/ahmadanshab7-maker/MIRAGE.git"
+
+[tool.setuptools.package-data]
+"mirage.probe" = ["signatures.json"]
 
 [tool.setuptools.packages.find]
 where = ["."]

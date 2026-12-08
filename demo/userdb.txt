@@ -1,0 +1,3 @@
+# Cowrie user database for the MIRAGE demo: only this lab password is accepted,
+# so a random-password login no longer succeeds. Test value for a local lab only.
+root:x:decoy-lab-password
