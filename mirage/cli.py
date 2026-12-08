@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 """MIRAGE CLI - Command-line interface for environment profiling.
 
-MIRAGE v0.2.0 is a passive measurement instrument. It does NOT:
-- Detect honeypots or sandboxes
-- Calculate authenticity/deception scores
-- Classify environments
-- Use heuristic thresholds or machine learning
+The default command is a passive measurement instrument: it does not detect
+honeypots, score or classify the local environment. Active honeypot
+fingerprinting of remote hosts you are authorized to test lives in the
+separate ``probe`` subcommand (see mirage/probe/).
 
 Usage:
     python -m mirage.cli --output snapshot.json
+    python -m mirage probe HOST --authorized
     python -m mirage.cli --output snapshot.json --collectors system,network
     python -m mirage.cli --help
 """
@@ -41,9 +41,11 @@ def parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         prog="mirage",
         description=(
-            "MIRAGE v0.2.0 - Passive Linux Environment Profiler\n\n"
+            f"MIRAGE v{__version__} - Passive Linux Environment Profiler\n\n"
             "Collects read-only environmental measurements for cybersecurity research.\n"
-            "This tool does NOT detect honeypots, calculate deception scores, or classify environments."
+            "The profiler does NOT score or classify the local environment.\n\n"
+            "Honeypot realism audit of hosts you are authorized to test:\n"
+            "  mirage probe HOST[:SSHPORT] --authorized [--session]   (see: mirage probe --help)"
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
@@ -211,6 +213,12 @@ def main(argv: Optional[list[str]] = None) -> int:
     Returns:
         Exit code (0 for success, non-zero for errors)
     """
+    raw_args = sys.argv[1:] if argv is None else argv
+    if raw_args and raw_args[0] == "probe":
+        from mirage.probe.cli import main as probe_main
+
+        return probe_main(raw_args[1:])
+
     args = parse_args(argv)
 
     if args.validate:

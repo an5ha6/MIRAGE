@@ -1,17 +1,16 @@
-"""MIRAGE v0.2.0 - Passive Linux Environment Profiler
+"""MIRAGE - environmental realism toolkit.
 
-MIRAGE is a measurement instrument for cybersecurity research studying
-environmental realism and deception. It collects read-only environmental
-measurements and saves them as structured JSON.
+Two independent parts:
 
-IMPORTANT: MIRAGE v0.2.0 does NOT:
-- Detect honeypots or sandboxes
-- Calculate authenticity/deception scores
-- Classify environments
-- Use heuristic thresholds or ML
+* The passive profiler (``mirage``) collects read-only environmental
+  measurements on the local Linux host and saves them as structured JSON. It
+  does not score or classify the environment.
+* The prober (``mirage probe``) actively fingerprints remote hosts the
+  operator is authorized to test and scores how much they look like a
+  honeypot, to audit the realism of deception infrastructure.
 """
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 __author__ = "MIRAGE Research Project"
 
 from .collectors import (

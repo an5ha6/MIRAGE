@@ -5,8 +5,12 @@ Does not collect passwords, credentials, or sensitive user data.
 """
 
 import os
-import pwd
-import grp
+try:
+    import pwd
+    import grp
+except ImportError:  # non-Unix host (e.g. running `mirage probe` on Windows)
+    pwd = None  # type: ignore[assignment]
+    grp = None  # type: ignore[assignment]
 from pathlib import Path
 from typing import Any, Optional
 
