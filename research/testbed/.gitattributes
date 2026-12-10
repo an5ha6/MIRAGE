@@ -1,0 +1,3 @@
+# Files here are read inside WSL; CRLF would leak into decoy file contents.
+* text=auto eol=lf
+
