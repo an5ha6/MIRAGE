@@ -218,6 +218,10 @@ def main(argv: Optional[list[str]] = None) -> int:
         from mirage.probe.cli import main as probe_main
 
         return probe_main(raw_args[1:])
+    if raw_args and raw_args[0] == "audit":
+        from mirage.audit.cli import main as audit_main
+
+        return audit_main(raw_args[1:])
 
     args = parse_args(argv)
 
