@@ -1,0 +1,13 @@
+{
+  "_comment": "Ground truth for the lab benchmark. Every target binds to 127.0.0.1 only. label: honeypot | real.",
+  "targets": [
+    {"name": "real-u22",  "label": "real",     "group": "real",   "distro": "Ubuntu-22.04", "kind": "sshd",   "port": 2201, "notes": "OpenSSH 8.9p1 from the distro package, run unprivileged"},
+    {"name": "real-u24",  "label": "real",     "group": "real",   "distro": "Ubuntu",       "kind": "sshd",   "port": 2202, "notes": "OpenSSH 9.6p1 from the distro package, run unprivileged"},
+    {"name": "real-kali", "label": "real",     "group": "real",   "distro": "kali-linux",   "kind": "sshd",   "port": 2203, "notes": "OpenSSH 10.2p1; lived-in host with real users and history"},
+    {"name": "cowrie-h0", "label": "honeypot", "group": "cowrie", "distro": "Ubuntu",       "kind": "cowrie", "port": 2210, "level": "H0", "config": "cowrie/h0.cfg"},
+    {"name": "cowrie-h1", "label": "honeypot", "group": "cowrie", "distro": "Ubuntu",       "kind": "cowrie", "port": 2211, "level": "H1", "config": "cowrie/h1.cfg"},
+    {"name": "cowrie-h2", "label": "honeypot", "group": "cowrie", "distro": "Ubuntu",       "kind": "cowrie", "port": 2212, "level": "H2", "config": "cowrie/h2.cfg"},
+    {"name": "cowrie-h3", "label": "honeypot", "group": "cowrie", "distro": "Ubuntu",       "kind": "cowrie", "port": 2213, "level": "H3", "config": "cowrie/h3.cfg", "honeyfs": "cowrie/honeyfs-h3"},
+    {"name": "cowrie-llm","label": "honeypot", "group": "llm",    "distro": "Ubuntu",       "kind": "cowrie", "port": 2220, "level": "H2+LLM", "config": "cowrie/llm.cfg", "optional": true, "notes": "Cowrie LLM backend; starts only when MIRAGE_LLM_API_KEY is set"}
+  ]
+}
