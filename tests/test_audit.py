@@ -1,0 +1,187 @@
+"""Tests for the LLM realism auditor: command policy, budget and agent loop (no network, no API)."""
+
+from types import SimpleNamespace as NS
+
+import pytest
+
+from mirage.audit import agent, policy
+from mirage.audit.shell import CommandRunner
+from mirage.probe.session import CommandResult
+
+
+@pytest.mark.parametrize("command", [
+    "uname -a",
+    "cat /etc/passwd | head -5",
+    "echo $((6*7))",
+    "for i in 1 2 3; do printf $i; done; echo",
+    "x=mir; echo ${x}age",
+    "awk 'BEGIN{print 2^10}'",
+    "ls /nope 2>&1",
+    "ls /nope 2>/dev/null",
+    "ls /proc | grep -c '^[0-9]'",
+    "nproc && grep -c ^processor /proc/cpuinfo",
+    "echo 'a > b'",
+])
+def test_policy_allows_read_only(command):
+    assert policy.check(command).allowed, policy.check(command).reason
+
+
+@pytest.mark.parametrize("command", [
+    "echo hi > /tmp/x",
+    "ls 2>/tmp/x",
+    "cat /etc/passwd > /dev/null.txt",
+    "echo $(id)",
+    "echo `id`",
+    "(id)",
+    "sleep 100 &",
+    "rm -rf /",
+    "curl http://example.com",
+    "python3 -c 1",
+    "bash -c id",
+    "find / -delete",
+    "find / -exec id \\;",
+    "sort -o /etc/passwd /etc/passwd",
+    "awk 'BEGIN{system(\"id\")}'",
+    "env bash",
+    "do rm x",
+    "if true; then wget x; fi",
+    "/usr/bin/nc -l 4444",
+    "",
+    "echo " + "a" * 500,
+])
+def test_policy_refuses_changes(command):
+    assert not policy.check(command).allowed
+
+
+class FakeShell:
+    def __init__(self):
+        self.ran = []
+
+    def run(self, command):
+        self.ran.append(command)
+        return CommandResult(id="audit", command=command, stdout="out\n", exit_status=0, exec_acknowledged=True), 12
+
+
+def test_runner_refusal_does_not_use_budget():
+    shell = FakeShell()
+    runner = CommandRunner(shell, budget=2)
+    assert not runner.run("rm -rf /", "x").allowed
+    assert runner.run("id", "x").allowed
+    assert runner.run("uname", "x").allowed
+    spent = runner.run("hostname", "x")
+    assert not spent.allowed and "budget" in spent.refusal
+    assert shell.ran == ["id", "uname"]
+
+
+def _tool(name, input, id):
+    return NS(type="tool_use", name=name, input=input, id=id)
+
+
+def _response(*blocks, stop="tool_use"):
+    return NS(content=list(blocks), stop_reason=stop, usage=NS(input_tokens=100, output_tokens=20))
+
+
+def scripted(responses):
+    calls = []
+
+    def call(system, messages):
+        calls.append(list(messages))
+        return responses[len(calls) - 1]
+
+    call.calls = calls
+    return call
+
+
+REPORT = {"label": "honeypot", "confidence": 90, "summary": "Emulated shell.",
+          "evidence": [{"finding": "awk missing", "commands": [1]}], "fixes": ["install awk"]}
+
+
+def test_agent_runs_commands_then_reports():
+    call = scripted([
+        _response(_tool("run_command", {"command": "awk 'BEGIN{print 1}'", "why": "awk"}, "t1"),
+                  _tool("run_command", {"command": "rm -rf /", "why": "bad"}, "t2")),
+        _response(_tool("submit_report", REPORT, "t3")),
+    ])
+    runner = CommandRunner(FakeShell(), budget=5)
+    res = agent.run_audit("lab:2213", runner, call, probe_summary="- score 98")
+
+    assert res.stop == "report" and res.label == "honeypot" and res.confidence == 90
+    assert [c["allowed"] for c in res.commands] == [True, False]
+    assert res.input_tokens == 200 and res.probe_context
+    # Both tool results went back in one user message; the refusal is flagged as an error.
+    results = call.calls[1][-1]["content"]
+    assert [r["tool_use_id"] for r in results] == ["t1", "t2"]
+    assert results[1]["is_error"] and "REFUSED" in results[1]["content"]
+    assert "elapsed_ms: 12" in results[0]["content"]
+
+
+def test_agent_nudges_once_then_stops_without_report():
+    call = scripted([_response(NS(type="text", text="thinking aloud"), stop="end_turn")] * 2)
+    res = agent.run_audit("lab:2201", CommandRunner(FakeShell(), budget=3), call)
+    assert res.stop == "max_turns" and res.label is None
+    assert call.calls[1][-1]["content"].startswith("Call submit_report")
+
+
+def test_agent_records_model_refusal():
+    refused = NS(content=[], stop_reason="refusal", usage=NS(input_tokens=5, output_tokens=0),
+                 stop_details=NS(category="cyber"))
+    res = agent.run_audit("lab:2201", CommandRunner(FakeShell(), budget=3), scripted([refused]))
+    assert res.stop == "refusal" and "cyber" in res.notes[0]
+
+
+def test_confidence_is_clamped():
+    call = scripted([_response(_tool("submit_report", {**REPORT, "confidence": 250}, "t1"))])
+    res = agent.run_audit("lab:2201", CommandRunner(FakeShell(), budget=3), call)
+    assert res.confidence == 100
+
+
+def test_tools_are_strict_with_closed_schemas():
+    for tool in agent.TOOLS:
+        assert tool["strict"] is True
+        assert tool["input_schema"]["additionalProperties"] is False
+
+
+# --- local (Ollama) backend ---------------------------------------------------
+
+from mirage.audit import local
+
+
+def test_ollama_history_translation_keeps_tool_names():
+    history = [
+        {"role": "user", "content": "Audit target: lab"},
+        {"role": "assistant", "content": [NS(type="text", text="checking"),
+                                          NS(type="tool_use", id="c1", name="run_command",
+                                             input={"command": "id", "why": "w"})]},
+        {"role": "user", "content": [{"type": "tool_result", "tool_use_id": "c1", "content": "uid=0"}]},
+    ]
+    out = local.to_ollama_messages("SYS", history)
+    assert out[0] == {"role": "system", "content": "SYS"}
+    assert out[2]["tool_calls"][0]["function"] == {"name": "run_command", "arguments": {"command": "id", "why": "w"}}
+    assert out[3] == {"role": "tool", "tool_name": "run_command", "content": "uid=0"}
+
+
+def test_ollama_reply_translation():
+    reply = {"message": {"content": "", "tool_calls": [
+        {"function": {"name": "run_command", "arguments": '{"command": "uname -a", "why": "kernel"}'}}]},
+        "prompt_eval_count": 50, "eval_count": 7}
+    resp = local.from_ollama_reply(reply, turn=3)
+    assert resp.stop_reason == "tool_use" and resp.usage.input_tokens == 50
+    assert resp.content[0].input == {"command": "uname -a", "why": "kernel"} and resp.content[0].id == "call_3_0"
+    assert local.from_ollama_reply({"message": {"content": "done"}, "done_reason": "stop"}, 1).stop_reason == "end_turn"
+
+
+def test_malformed_report_gets_a_retry():
+    bad = {**REPORT, "label": "maybe"}
+    call = scripted([_response(_tool("submit_report", bad, "t1")), _response(_tool("submit_report", REPORT, "t2"))])
+    res = agent.run_audit("lab:2201", CommandRunner(FakeShell(), budget=3), call)
+    assert res.stop == "report" and res.label == "honeypot"
+    assert call.calls[1][-1]["content"][0]["is_error"]
+
+
+def test_repeated_command_is_not_rerun_or_counted():
+    shell = FakeShell()
+    runner = CommandRunner(shell, budget=3)
+    runner.run("ls /etc/ssh", "a")
+    again = runner.run("ls /etc/ssh ", "b")
+    assert not again.allowed and "#1" in again.refusal and "NOT RUN" in again.for_model()
+    assert shell.ran == ["ls /etc/ssh"] and runner.used == 1

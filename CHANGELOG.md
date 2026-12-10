@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- `mirage audit` (extra `[audit]`): a Claude agent audits whether a host you are authorized to test is a
+  honeypot and reports the verdict, evidence and fixes to its owner. Commands pass a read-only allowlist
+  policy and a per-target budget; results include per-command timing. Optional `mirage probe` findings as
+  context (`--no-probe` for a blind audit). Two backends: `--backend ollama` runs a local open-weight model
+  through Ollama at no cost (default `qwen3:8b`); `--backend anthropic` uses the Claude API.
+- `research/testbed/audit.ps1`: runs the auditor on every testbed target and tabulates verdict vs truth.
+
 ## 0.3.0 - 2026-12-08
 
 ### Added

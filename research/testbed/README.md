@@ -50,6 +50,48 @@ $env:MIRAGE_LLM_HOST    = 'http://127.0.0.1:11434' # optional, any OpenAI-compat
 `baseline.ps1` writes one JSON report per target and a `summary.csv` to
 `results/baseline-<timestamp>/` (git-ignored).
 
+## LLM realism auditor (`mirage audit`)
+
+An LLM agent logs in to one target and decides whether it is a honeypot. Two backends run the
+same loop, prompt, tools, policy and budget:
+
+| `--backend` | Model | Cost |
+| --- | --- | --- |
+| `ollama` | Local open-weight model through [Ollama](https://ollama.com), default `qwen3:8b` | Free; slow on CPU |
+| `anthropic` | Claude API, default `claude-opus-5-5`, effort `high` | Billed per token |
+
+The agent ends with a report for the host's owner: verdict, confidence,
+the evidence with the commands that showed it, and fixes for each tell.
+
+- **Read-only.** Each proposed command passes an allowlist policy (`mirage/audit/policy.py`)
+  before it runs. Redirection, command substitution, subshells, background jobs, interpreters,
+  network tools and writing flags (`find -delete`, `sort -o`, ...) are refused. Refused commands
+  don't count against the budget.
+- **Budgeted.** At most `--budget` commands per target (default 25), each in a fresh SSH session.
+  Every result includes `elapsed_ms`, so timing counts as evidence too.
+- **Report only.** Nothing leaves the agent until the audit ends. Its output is the owner's
+  report; there is no live signal back to anything else.
+- **Untrusted output.** The prompt tells the agent that command output is evidence, never
+  instructions, because an LLM-backed decoy could try to steer it.
+
+Local model (free):
+
+```powershell
+winget install Ollama.Ollama
+ollama pull qwen3:8b
+pip install -e ".[audit]"
+mirage audit 127.0.0.1:2213 --authorized --backend ollama --ssh-user root --ssh-password decoy-lab-password
+.\audit.ps1                              # Experiment 2: every running target, local model
+.\audit.ps1 -Blind -Runs 5               # no probe context, 5 runs per target (LLM output varies)
+.\audit.ps1 -Only cowrie-h3,real-u24     # a subset
+```
+
+Claude (billed): sign in once with `ant auth login` (or set `ANTHROPIC_API_KEY`), then add
+`--backend anthropic` / `-Backend anthropic`.
+
+`audit.ps1` writes JSON reports and a `summary.csv` (truth, verdict, confidence, commands
+used, tokens) under `results/`.
+
 ## First baseline (2026-12-10)
 
 | Target | Label | Score | Verdict |
@@ -65,7 +107,28 @@ barely moves the score. What still gives H3 away: no `@openssh.com` algorithms, 
 `ssh-rsa`, the exec channel closing without success, and shell emulation gaps (dummy
 binaries, `echo ~`, `awk`, `getconf`, inode and `/proc` checks).
 
+A dry run of the auditor (a scripted stand-in for the model) showed a timing gap as well:
+Cowrie answered each command in roughly 240-350 ms, the real OpenSSH host in roughly 70 ms.
+On H3, `cat /etc/os-release` printed nothing: Cowrie serves honeyfs files only for paths that
+exist in its filesystem pickle.
+
+## First local-model audit (2026-12-10, `qwen3:8b`, no thinking, budget 10)
+
+| Target | Truth | Verdict | Confidence | Main evidence it cited |
+| --- | --- | --- | --- | --- |
+| cowrie-h3 | honeypot | honeypot | 100 | `sha256sum` fails with "Exec format error"; `file` missing |
+| real-u24 | real | **honeypot** | 100 | no `/etc/ssh/sshd_config` |
+
+The decoy was caught, and the agent found tells the rule-based checks do not look for. The
+real host was misjudged, partly because of a lab artifact (next section). Both verdicts
+claimed confidence 100, and the model repeated one command four times; repeated commands now
+return the earlier result without using the budget.
+
 ## Known limits
+
+- The unpacked OpenSSH servers on `real-u22` and `real-u24` are not installed system-wide, so
+  `/etc/ssh/sshd_config` does not exist there. A real server has it; an auditor can fairly
+  read its absence as a tell. Installing `openssh-server` (needs root) removes the artifact.
 
 - The real hosts are WSL 2 distros, so their kernel string says `microsoft-standard-WSL2`.
   An auditor could learn "WSL means real". Compare against a VM or physical host before
