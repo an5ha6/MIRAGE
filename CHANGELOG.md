@@ -12,6 +12,7 @@
 - `--model-timeout` for slow local models, and streamed replies from a remote Ollama host so a tunnel
   does not drop long turns. `research/testbed/kaggle/ollama-gpu.ipynb` serves the model from a free
   Kaggle GPU; `audit.ps1 -OllamaHost <url>` points the audit at it.
+- The local-model caller retries a request up to 3 times when a tunnel returns HTTP 502 or 524.
 
 ## 0.3.0 - 2026-12-08
 
