@@ -10,6 +10,7 @@ Standard library only.
 from __future__ import annotations
 
 import json
+import time
 import urllib.error
 import urllib.request
 from types import SimpleNamespace as NS
@@ -17,6 +18,8 @@ from typing import Any, Callable
 
 DEFAULT_LOCAL_MODEL = "qwen3:8b"
 DEFAULT_HOST = "http://127.0.0.1:11434"
+RETRIES = 3
+RETRY_WAIT = 10.0
 
 
 def _get(block: Any, key: str, default: Any = None) -> Any:
@@ -129,14 +132,21 @@ def ollama_caller(tools: list[dict], model: str = DEFAULT_LOCAL_MODEL, host: str
             "think": think,
             "options": {"num_ctx": num_ctx, "temperature": 0.2},
         }
-        req = urllib.request.Request(url, data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
-        try:
-            with urllib.request.urlopen(req, timeout=timeout) as resp:
-                reply = merge_stream(line.decode() for line in resp) if stream else json.loads(resp.read())
-        except urllib.error.HTTPError as e:
-            raise RuntimeError(f"Ollama returned {e.code}: {e.read().decode(errors='replace')[:300]}") from e
-        except urllib.error.URLError as e:
-            raise RuntimeError(f"Ollama not reachable at {host} ({e.reason}); is it running?") from e
-        return from_ollama_reply(reply, turn)
+        data = json.dumps(body).encode()
+        for attempt in range(1, RETRIES + 1):
+            req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"})
+            try:
+                with urllib.request.urlopen(req, timeout=timeout) as resp:
+                    reply = merge_stream(line.decode() for line in resp) if stream else json.loads(resp.read())
+                return from_ollama_reply(reply, turn)
+            except urllib.error.HTTPError as e:
+                # A tunnel answers 502/524 when the model is still loading and sends nothing for ~100 s.
+                if e.code in (502, 524) and attempt < RETRIES:
+                    time.sleep(RETRY_WAIT)
+                    continue
+                raise RuntimeError(f"Ollama returned {e.code}: {e.read().decode(errors='replace')[:300]}") from e
+            except urllib.error.URLError as e:
+                raise RuntimeError(f"Ollama not reachable at {host} ({e.reason}); is it running?") from e
+        raise AssertionError("unreachable")
 
     return call

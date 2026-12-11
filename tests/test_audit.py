@@ -211,3 +211,29 @@ def test_only_remote_hosts_stream():
     from mirage.audit import local
     assert not local._is_local("https://abc.trycloudflare.com")
     assert local._is_local("http://127.0.0.1:11434") and local._is_local("http://localhost:11434")
+
+
+def test_tunnel_timeout_is_retried(monkeypatch):
+    import io
+    import urllib.error
+    from mirage.audit import local
+    calls = []
+
+    class Resp(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    def fake_urlopen(req, timeout):
+        calls.append(1)
+        if len(calls) == 1:
+            raise urllib.error.HTTPError(req.full_url, 524, "timeout", {}, io.BytesIO(b"error code: 524"))
+        return Resp(b'{"message":{"content":"ok"},"done":true}\n')
+
+    monkeypatch.setattr(local.urllib.request, "urlopen", fake_urlopen)
+    monkeypatch.setattr(local, "RETRY_WAIT", 0)
+    call = local.ollama_caller([], host="https://x.trycloudflare.com")
+    res = call("sys", [{"role": "user", "content": "hi"}])
+    assert len(calls) == 2 and res.content[0].text == "ok"

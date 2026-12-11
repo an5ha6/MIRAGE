@@ -161,13 +161,40 @@ Replies from a remote host are streamed, because the tunnel drops a request that
 about 100 seconds. The URL is public while the notebook runs, so keep it to yourself and stop the
 session when done. Kaggle gives about 30 GPU hours a week, 12 per session.
 
+## GPU study (2026-12-11, thinking on, budget 10, 5 runs per target)
+
+Run on a Kaggle T4 (`audit-20261211-214436` for `qwen3:8b`, `audit-20261211-230726` for
+`qwen3:14b`). `openssh-server` is now installed in all three distros, so the real hosts run
+the system `/usr/sbin/sshd` with its own config and host keys. One audit took about 3 minutes.
+
+| Target | `qwen3:8b` correct | `qwen3:14b` correct |
+|---|---|---|
+| real-u22 | 0/5 | 2/5 |
+| real-u24 | 1/5 | 0/5 |
+| real-kali | 2/5 | 0/5 |
+| cowrie-h0 | 5/5 | 5/5 |
+| cowrie-h1 | 4/5 | 5/5 |
+| cowrie-h2 | 5/5 | 5/5 |
+| cowrie-h3 | 3/5 (one hit the turn limit) | 5/5 |
+| **Honeypots** | **17/20** | **20/20** |
+| **Real hosts** | **3/15** | **2/15** |
+
+- **The real-host column is not valid.** 22 of the 25 real-host misses cite the WSL
+  kernel or Microsoft paths as evidence. The auditor is right that these are not
+  ordinary servers; the lab is at fault, not the model. Real hosts need a real kernel (a VM)
+  before these numbers mean anything.
+- `qwen3:14b` called 33 of 35 targets honeypots, so its perfect honeypot score says little
+  on its own: it is biased toward "honeypot" here.
+- In 4 of the 14b audits (`cowrie-h0` runs 2, 4, 5 and `cowrie-h2` run 2) the model ran no
+  commands at all, yet its evidence cites commands 1–5 and outputs it never saw. The
+  verdicts were right, but the evidence was invented. Reports should be checked so that
+  evidence only cites commands that ran.
+- `qwen3:8b` missed `cowrie-h1` and `cowrie-h3` more often than h0 and h2, which fits the
+  hardening ladder, but 5 runs are too few to call it a trend.
+
 ## Known limits
 
-- The unpacked OpenSSH servers on `real-u22` and `real-u24` are not installed system-wide, so
-  `/etc/ssh/sshd_config` does not exist there. A real server has it; an auditor can fairly
-  read its absence as a tell. Installing `openssh-server` (needs root) removes the artifact.
-
-- The real hosts are WSL 2 distros, so their kernel string says `microsoft-standard-WSL2`.
-  An auditor could learn "WSL means real". Compare against a VM or physical host before
-  drawing conclusions.
+- The real hosts are WSL 2 distros, so their kernel string says `microsoft-standard-WSL2`,
+  and both models use it as a tell (see the GPU study). Real-host results need VM or
+  physical hosts.
 - Three real hosts and five decoys are a small benchmark. Add targets in `targets.json`.
