@@ -185,3 +185,29 @@ def test_repeated_command_is_not_rerun_or_counted():
     again = runner.run("ls /etc/ssh ", "b")
     assert not again.allowed and "#1" in again.refusal and "NOT RUN" in again.for_model()
     assert shell.ran == ["ls /etc/ssh"] and runner.used == 1
+
+
+def test_merge_stream_folds_chunks_into_one_reply():
+    from mirage.audit import local
+    lines = [
+        '{"message":{"role":"assistant","content":"Che"},"done":false}',
+        '{"message":{"role":"assistant","content":"cking."},"done":false}',
+        '{"message":{"role":"assistant","content":"","tool_calls":[{"function":{"name":"run_command","arguments":{"command":"uname -a","why":"k"}}}]},"done":false}',
+        '',
+        '{"message":{"role":"assistant","content":""},"done":true,"done_reason":"stop","prompt_eval_count":50,"eval_count":7}',
+    ]
+    res = local.from_ollama_reply(local.merge_stream(lines), 1)
+    assert res.content[0].text == "Checking." and res.content[1].input["command"] == "uname -a"
+    assert res.stop_reason == "tool_use" and res.usage.input_tokens == 50
+
+
+def test_merge_stream_raises_on_error_chunk():
+    from mirage.audit import local
+    with pytest.raises(RuntimeError, match="model not found"):
+        local.merge_stream(['{"error":"model not found"}'])
+
+
+def test_only_remote_hosts_stream():
+    from mirage.audit import local
+    assert not local._is_local("https://abc.trycloudflare.com")
+    assert local._is_local("http://127.0.0.1:11434") and local._is_local("http://localhost:11434")

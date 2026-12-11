@@ -9,6 +9,9 @@
   context (`--no-probe` for a blind audit). Two backends: `--backend ollama` runs a local open-weight model
   through Ollama at no cost (default `qwen3:8b`); `--backend anthropic` uses the Claude API.
 - `research/testbed/audit.ps1`: runs the auditor on every testbed target and tabulates verdict vs truth.
+- `--model-timeout` for slow local models, and streamed replies from a remote Ollama host so a tunnel
+  does not drop long turns. `research/testbed/kaggle/ollama-gpu.ipynb` serves the model from a free
+  Kaggle GPU; `audit.ps1 -OllamaHost <url>` points the audit at it.
 
 ## 0.3.0 - 2026-12-08
 

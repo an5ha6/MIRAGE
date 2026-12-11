@@ -142,6 +142,25 @@ The miss on `real-kali` rests on wrong beliefs: `/var/log/secure` is a Red Hat p
 OpenSSH reports itself as Debian. On CPU a thinking turn took 6–20 minutes. `real-kali` and
 `cowrie-h0` first hit the 15-minute per-call limit and were rerun with `-ModelTimeout 2400`.
 
+## Free GPU through Kaggle
+
+On CPU one thinking turn takes 6–20 minutes. `kaggle/ollama-gpu.ipynb` runs the model on a free
+Kaggle GPU instead; the lab and the auditor stay on this PC.
+
+1. On kaggle.com (phone-verified account): **Create → New Notebook → File → Import Notebook**, and
+   pick `kaggle/ollama-gpu.ipynb`.
+2. In the notebook's settings: **Accelerator: GPU T4 x2**, **Internet: on**. Then **Run All**.
+3. Copy the `OLLAMA URL: https://….trycloudflare.com` line, and run the audit against it:
+
+   ```powershell
+   .\audit.ps1 -Think -Budget 10 -OllamaHost https://<name>.trycloudflare.com
+   .\audit.ps1 -Think -Budget 10 -Model qwen3:14b -OllamaHost https://<name>.trycloudflare.com
+   ```
+
+Replies from a remote host are streamed, because the tunnel drops a request that is silent for
+about 100 seconds. The URL is public while the notebook runs, so keep it to yourself and stop the
+session when done. Kaggle gives about 30 GPU hours a week, 12 per session.
+
 ## Known limits
 
 - The unpacked OpenSSH servers on `real-u22` and `real-u24` are not installed system-wide, so

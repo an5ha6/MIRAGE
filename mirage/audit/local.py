@@ -81,11 +81,41 @@ def from_ollama_reply(reply: dict, turn: int) -> NS:
     return NS(content=blocks, stop_reason=stop, usage=usage)
 
 
+def merge_stream(lines) -> dict:
+    """Fold Ollama's streamed NDJSON chunks into one reply shaped like a non-streamed one."""
+    text: list[str] = []
+    calls: list[dict] = []
+    last: dict = {}
+    for raw in lines:
+        raw = raw.strip()
+        if not raw:
+            continue
+        chunk = json.loads(raw)
+        if "error" in chunk:
+            raise RuntimeError(f"Ollama error: {chunk['error']}")
+        msg = chunk.get("message") or {}
+        text.append(msg.get("content") or "")
+        calls += msg.get("tool_calls") or []
+        last = chunk
+    reply = {k: v for k, v in last.items() if k != "message"}
+    reply["message"] = {"role": "assistant", "content": "".join(text), "tool_calls": calls}
+    return reply
+
+
+def _is_local(host: str) -> bool:
+    return any(h in host for h in ("://127.0.0.1", "://localhost", "://[::1]"))
+
+
 def ollama_caller(tools: list[dict], model: str = DEFAULT_LOCAL_MODEL, host: str = DEFAULT_HOST,
                   num_ctx: int = 16384, think: bool = False, timeout: float = 900.0) -> Callable:
-    """Return a function with the same signature as ``agent.anthropic_caller``'s."""
+    """Return a function with the same signature as ``agent.anthropic_caller``'s.
+
+    A remote host (for example a GPU notebook behind a tunnel) gets a streamed reply,
+    because tunnels drop a request that sends nothing back for about 100 seconds.
+    """
     url = host.rstrip("/") + "/api/chat"
     ollama_tools = to_ollama_tools(tools)
+    stream = not _is_local(host)
     turn = 0
 
     def call(system: str, messages: list) -> NS:
@@ -95,14 +125,14 @@ def ollama_caller(tools: list[dict], model: str = DEFAULT_LOCAL_MODEL, host: str
             "model": model,
             "messages": to_ollama_messages(system, messages),
             "tools": ollama_tools,
-            "stream": False,
+            "stream": stream,
             "think": think,
             "options": {"num_ctx": num_ctx, "temperature": 0.2},
         }
         req = urllib.request.Request(url, data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
         try:
             with urllib.request.urlopen(req, timeout=timeout) as resp:
-                reply = json.loads(resp.read())
+                reply = merge_stream(line.decode() for line in resp) if stream else json.loads(resp.read())
         except urllib.error.HTTPError as e:
             raise RuntimeError(f"Ollama returned {e.code}: {e.read().decode(errors='replace')[:300]}") from e
         except urllib.error.URLError as e:
