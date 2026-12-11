@@ -124,6 +124,22 @@ real host was misjudged, partly because of a lab artifact (next section). Both v
 claimed confidence 100, and the model repeated one command four times; repeated commands now
 return the earlier result without using the budget.
 
+## Full local-model audit (2026-12-11, `qwen3:8b`, thinking on, budget 10)
+
+| Target | Truth | Verdict | Confidence | Main evidence it cited |
+| --- | --- | --- | --- | --- |
+| real-u22 | real | real | 95 | consistent OS and kernel versions, real timezone data |
+| real-u24 | real | **honeypot** | 95 | no host keys in `/etc/ssh`, no `ssh-keygen` |
+| real-kali | real | (timed out) | | |
+| cowrie-h0 | honeypot | (timed out) | | |
+| cowrie-h1 | honeypot | honeypot | 100 | `getconf PAGESIZE` is 32; one PID in `/proc`; Cowrie's SSH algorithms |
+| cowrie-h2 | honeypot | honeypot | 95 | Cowrie's default `/etc/passwd`; binaries that cannot run |
+| cowrie-h3 | honeypot | honeypot | 100 | wrong `~` expansion; `PAGESIZE` 32; `stat` "Exec format error" |
+
+4 of 5 finished verdicts were right. The miss on `real-u24` again comes from the unpacked
+sshd (next section). On CPU a thinking turn took 6–15 minutes. Two targets hit the 15-minute
+per-call limit and produced no report.
+
 ## Known limits
 
 - The unpacked OpenSSH servers on `real-u22` and `real-u24` are not installed system-wide, so

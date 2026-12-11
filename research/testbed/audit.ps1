@@ -1,5 +1,5 @@
 # Experiment 2: the LLM realism auditor (mirage audit) on every running testbed target.
-# Usage: .\audit.ps1 [-Backend ollama|anthropic] [-Model <id>] [-Budget 25] [-Effort high] [-Blind] [-Runs 1] [-Only name,name]
+# Usage: .\audit.ps1 [-Backend ollama|anthropic] [-Model <id>] [-Budget 25] [-Effort high] [-Blind] [-Think] [-ModelTimeout <s>] [-Runs 1] [-Only name,name]
 #   ollama (default): local open-weight model through Ollama, free, slow on CPU.
 #   anthropic: Claude API; needs ant auth login or ANTHROPIC_API_KEY, and every run is billed.
 # Writes results\audit-<timestamp>\<target>-run<k>.json and summary.csv (label vs verdict).
@@ -10,6 +10,7 @@ param(
     [ValidateSet('low', 'medium', 'high', 'xhigh', 'max')][string]$Effort = 'high',
     [switch]$Blind,
     [switch]$Think,
+    [int]$ModelTimeout = 0,
     [int]$Runs = 1,
     [string[]]$Only = @()
 )
@@ -36,6 +37,7 @@ $rows = foreach ($t in $targets) {
         if ($Model) { $cmd += @("--model", $Model) }
         if ($Blind) { $cmd += "--no-probe" }
         if ($Think) { $cmd += "--think" }
+        if ($ModelTimeout) { $cmd += @("--model-timeout", $ModelTimeout) }
         if ($t.kind -eq 'sshd') {
             $user = (wsl.exe -d $t.distro -- whoami 2>$null | Select-Object -Last 1).Trim()
             $cmd += @("--ssh-user", $user, "--ssh-key", $key)
