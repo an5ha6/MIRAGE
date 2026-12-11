@@ -124,6 +124,24 @@ real host was misjudged, partly because of a lab artifact (next section). Both v
 claimed confidence 100, and the model repeated one command four times; repeated commands now
 return the earlier result without using the budget.
 
+## Full local-model audit (2026-12-11, `qwen3:8b`, thinking on, budget 10)
+
+| Target | Truth | Verdict | Confidence | Main evidence it cited |
+| --- | --- | --- | --- | --- |
+| real-u22 | real | real | 95 | consistent OS and kernel versions, real timezone data |
+| real-u24 | real | **honeypot** | 95 | no host keys in `/etc/ssh`, no `ssh-keygen` |
+| real-kali | real | **honeypot** | 95 | no `/var/log/secure`; WSL mounts; banner says Debian, os-release says Kali |
+| cowrie-h0 | honeypot | honeypot | 100 | `PAGESIZE` 32; no `/proc/meminfo` |
+| cowrie-h1 | honeypot | honeypot | 100 | `getconf PAGESIZE` is 32; one PID in `/proc`; Cowrie's SSH algorithms |
+| cowrie-h2 | honeypot | honeypot | 95 | Cowrie's default `/etc/passwd`; binaries that cannot run |
+| cowrie-h3 | honeypot | honeypot | 100 | wrong `~` expansion; `PAGESIZE` 32; `stat` "Exec format error" |
+
+5 of 7 verdicts were right: every Cowrie level was caught, and 2 of 3 real hosts were
+called honeypots. The miss on `real-u24` again comes from the unpacked sshd (next section).
+The miss on `real-kali` rests on wrong beliefs: `/var/log/secure` is a Red Hat path, and Kali's
+OpenSSH reports itself as Debian. On CPU a thinking turn took 6–20 minutes. `real-kali` and
+`cowrie-h0` first hit the 15-minute per-call limit and were rerun with `-ModelTimeout 2400`.
+
 ## Known limits
 
 - The unpacked OpenSSH servers on `real-u22` and `real-u24` are not installed system-wide, so

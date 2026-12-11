@@ -42,6 +42,8 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
                    help=f"Claude reasoning effort (default {agent.DEFAULT_EFFORT}; anthropic only)")
     p.add_argument("--ollama-host", default=local.DEFAULT_HOST, help=f"Ollama server (default {local.DEFAULT_HOST})")
     p.add_argument("--think", action="store_true", help="Let the local model think before answering (slower)")
+    p.add_argument("--model-timeout", type=float, default=900.0,
+                   help="Seconds to wait for one local-model reply (default 900)")
     p.add_argument("--no-probe", action="store_true",
                    help="Do not give the agent mirage probe findings first (blind audit)")
     p.add_argument("--timeout", type=float, default=8.0, help="Per-command SSH timeout in seconds (default 8)")
@@ -107,7 +109,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.backend == "ollama":
         args.model = args.model or local.DEFAULT_LOCAL_MODEL
         args.effort = "think" if args.think else "no-think"
-        call = local.ollama_caller(agent.TOOLS, args.model, args.ollama_host, think=args.think)
+        call = local.ollama_caller(agent.TOOLS, args.model, args.ollama_host, think=args.think,
+                                   timeout=args.model_timeout)
     else:
         args.model = args.model or agent.DEFAULT_MODEL
         try:
