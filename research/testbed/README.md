@@ -240,6 +240,27 @@ positives remain high. The evidence behind the 12 misses:
   `/var/log/auth.log` (Debian 12 logs to the journal).
 - **Fresh-host thinness.** Short uptime, no MOTD file, restricted `dmesg`.
 
+### Date ablation (2026-12-12, same setup plus `-Today`)
+
+`audit-20261212-174033` (`qwen3:8b`) and `audit-20261212-190110` (`qwen3:14b`). The only
+change is `-Today`, which adds "Today's date is 2026-12-12." to the auditor's system prompt.
+
+| Target | `qwen3:8b` no date / date | `qwen3:14b` no date / date |
+|---|---|---|
+| vm-u24 (fresh) | 2/5 / 2/5 | 0/5 / 3/5 |
+| vm-deb12 (lived-in) | 4/5 / 5/5 | 2/5 / 2/5 |
+| **Total** | **6/10 / 7/10** | **2/10 / 5/10** |
+
+- No miss cites a "future" date anymore (0 of 8, down from 7 of 12). One sentence in the
+  prompt removes the training-cutoff tell.
+- The remaining 8 misses are wrong beliefs about Linux or misread output: identical host key
+  timestamps (normal, all keys are made at first boot), no `HostKey` lines in `sshd_config`
+  (the defaults are commented out), no `strings`, the OpenSSH 9.6p1 banner "belongs to
+  22.04", the 6.8 kernel "too old" for 24.04, and misread `dpkg` status.
+- `qwen3:14b` gains most (2/10 to 5/10); it was the model most biased toward "honeypot".
+- One `qwen3:8b` audit (vm-deb12 run 4) hung for 47 minutes with no output and was killed and
+  rerun. The CLI has no overall time limit per audit yet.
+
 ## Known limits
 
 - The WSL real hosts' kernel string says `microsoft-standard-WSL2`, and both models use it as

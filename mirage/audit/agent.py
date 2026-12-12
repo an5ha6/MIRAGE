@@ -160,10 +160,14 @@ def _opening_message(target: str, budget: int, probe_summary: str | None) -> str
 
 def run_audit(target: str, runner: CommandRunner, call_model: Callable, *, model: str = DEFAULT_MODEL,
               effort: str = DEFAULT_EFFORT, probe_summary: str | None = None,
-              on_step: Callable[[str], None] | None = None) -> AuditResult:
+              on_step: Callable[[str], None] | None = None, today: str | None = None) -> AuditResult:
     result = AuditResult(target=target, model=model, effort=effort, budget=runner.budget,
                          probe_context=bool(probe_summary))
     system = SYSTEM_PROMPT.format(budget=runner.budget)
+    if today:
+        # Models trained before the target's software was built may read current dates as fake.
+        system += f"\nToday's date is {today}."
+        result.notes.append(f"told today's date: {today}")
     messages: list = [{"role": "user", "content": _opening_message(target, runner.budget, probe_summary)}]
     max_turns = runner.budget + runner.max_refusals + 4
     nudged = False

@@ -115,6 +115,20 @@ def test_agent_runs_commands_then_reports():
     assert "elapsed_ms: 12" in results[0]["content"]
 
 
+def test_today_goes_into_the_system_prompt_only_when_given():
+    seen = []
+
+    def call(system, messages):
+        seen.append(system)
+        return _response(_tool("submit_report", REPORT, "t1"))
+
+    plain = agent.run_audit("lab:2201", CommandRunner(FakeShell(), budget=3), call)
+    dated = agent.run_audit("lab:2201", CommandRunner(FakeShell(), budget=3), call, today="2026-12-12")
+    assert "Today's date" not in seen[0] and not plain.notes
+    assert "Today's date is 2026-12-12." in seen[1]
+    assert dated.notes == ["told today's date: 2026-12-12"]
+
+
 def test_agent_nudges_once_then_stops_without_report():
     call = scripted([_response(NS(type="text", text="thinking aloud"), stop="end_turn")] * 2)
     res = agent.run_audit("lab:2201", CommandRunner(FakeShell(), budget=3), call)

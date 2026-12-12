@@ -44,6 +44,8 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     p.add_argument("--think", action="store_true", help="Let the local model think before answering (slower)")
     p.add_argument("--model-timeout", type=float, default=900.0,
                    help="Seconds to wait for one local-model reply (default 900)")
+    p.add_argument("--today", action="store_true",
+                   help="Tell the model today's date (local date of this machine)")
     p.add_argument("--no-probe", action="store_true",
                    help="Do not give the agent mirage probe findings first (blind audit)")
     p.add_argument("--timeout", type=float, default=8.0, help="Per-command SSH timeout in seconds (default 8)")
@@ -130,7 +132,8 @@ def main(argv: list[str] | None = None) -> int:
             if log:
                 print(f"\n== auditing {name}", flush=True)
             res = agent.run_audit(name, runner, call, model=args.model, effort=args.effort,
-                                  probe_summary=summary, on_step=log)
+                                  probe_summary=summary, on_step=log,
+                                  today=datetime.now().date().isoformat() if args.today else None)
             entry = res.to_dict()
             entry["probe_score"] = score
             reports.append(entry)
