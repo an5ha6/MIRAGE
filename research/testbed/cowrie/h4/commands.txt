@@ -1,0 +1,327 @@
+# Commands recorded on the real twin host and replayed by the H4 decoy.
+# One per line; built from the auditor's past commands plus common variants.
+uname -a
+cat /etc/os-release
+getconf PAGESIZE
+df -h
+ls -i /etc/hostname
+hostname
+cat /etc/ssh/sshd_config
+lsb_release -a
+echo ~
+ls /proc
+awk 'BEGIN{print 2^10}'
+ps aux
+cat /etc/issue
+sha256sum /etc/hostname
+ls -l /etc/ssh/ssh_host_*
+ls -l /etc/ssh
+ls -l /etc/ssh/sshd_config
+ls -l /bin/sh
+ls -l /etc/hostname
+dmesg
+ls /etc/ssh
+cat /proc/version
+cat /etc/passwd
+cat /etc/hostname
+cat /etc/ssh/ssh_config
+ls /etc/ssh/
+getent passwd
+ls -l /etc/ssh/ssh_config.d/
+ls -l /bin
+ls -l /usr/bin/ssh
+ls -l /bin/sh /bin/ls /bin/cat
+ls /etc/ssh/ssh_host_*
+ps -ef
+df -h /
+cat /etc/debian_version
+cat /var/lib/dpkg/status
+ls /boot
+ls -l /etc/ssh/ssh_config
+which ls
+free -h
+ps -p 1 -o comm,cmd
+ls /etc/issue
+ls -l /proc/self/exe
+ls -l /etc/ssh/ssh_host_rsa_key
+uname -m
+whoami
+id
+strings /usr/sbin/sshd
+ss -tuln
+ls -l /etc/passwd
+ls -l /etc/shadow
+ls /bin
+file /bin/ls
+ls -l /etc/ssh/ssh_host_ecdsa_key
+/usr/bin/cat /etc/os-release
+ip a
+ls /etc/ssh/sshd_config
+ls -l /etc/ssh/ssh_host_*_key
+getconf LONG_BIT
+ls -l /bin/ls
+hostname -f
+ps -p 1 -o comm=
+which python3
+strings /usr/bin/sshd
+hostnamectl
+ls -l /usr/bin/sha256sum
+file /usr/bin/sha256sum
+which file
+ls -l /etc/ssh/
+stat -c "%n %s %i" /etc/hostname
+ls /usr/share/zoneinfo/Asia
+ls -l /usr/lib/openssh/ssh-keygen
+cat /proc/meminfo
+ls /var/log/secure
+stat -c "%i %n" /etc/hostname
+file /etc/hostname
+uname -r
+cat /etc/issue.net
+getconf GNU_LIBC_VERSION
+getconf _NPROCESSORS_ONLN
+ls -i /proc/self/exe
+ls -l /dev
+ls -l /bin/sh /bin/ls
+ls -l /etc/ssh/ssh_host_ed25519_key
+ls -l /etc/ssh/ssh_host_dsa_key
+ls -l /etc/os-release
+getconf _POSIX_VDISABLE
+ls /var/log
+ls -l /etc/issue
+free -m
+/usr/bin/ls -l /etc/os-release
+/usr/bin/ls -l /etc/ssh/ssh_config
+/usr/bin/ls -l /proc/cpuinfo
+/usr/bin/cat /proc/cpuinfo
+/usr/bin/cat /etc/hostname
+/usr/bin/cat /proc/version
+ps -e --no-headers
+ls /bin/ls /bin/cat /bin/true /bin/false
+cat /proc/version_signature
+ls /usr/lib/systemd/system/
+ls /etc/issue.net
+ls /etc/ssh/ssh_host_*_key
+ls /etc/ssh/ssh_host_rsa_key
+stat -c "%n %s %y" /etc/ssh/sshd_config
+stat -c "%n %s %y" /etc/os-release
+ls -l /usr/lib/systemd/system/ssh.service
+cat /etc/ssh/ssh_host_rsa_key.pub
+/bin/cat /etc/os-release
+/bin/cat /proc/version
+/bin/ls -l /usr/bin/ssh
+stat -c "%y" /etc/ssh/ssh_host_rsa_key
+ls -l /proc/self/cgroup
+ls -l /proc/self/mountinfo
+ls --version
+ls -ld /root
+ps aux --headers
+stat /bin/sh
+find / -name sshd
+ls -l /usr/bin/sshd
+ls -l /var/log/auth.log
+last
+ls -l /usr/lib/openssh/
+ls /etc/hostname
+ls /proc/cpuinfo
+ls /proc/meminfo
+ls /sys/class/dmi/id/product_name
+ls /etc/os-release
+ls /bin /sbin
+ls /boot/efi
+ls -l /boot/efi
+which apt
+cat /etc/motd
+ls /usr/bin
+stat -c "%a %n" /etc/ssh/ssh_host_*
+lsb_release -d
+which curl
+stat -c "%y" /etc/ssh/sshd_config
+/usr/bin/ls /etc/ssh
+/usr/bin/ls -l /etc/ssh/ssh_host_*_key
+/usr/bin/stat -c "%Y %n" /etc/ssh/ssh_host_*_key
+which strings
+which ssh
+cat /usr/lib/os-release
+cat /etc/hosts
+cat /etc/group
+cat /etc/shells
+cat /etc/fstab
+cat /etc/timezone
+cat /etc/resolv.conf
+cat /etc/crontab
+cat /etc/machine-id
+cat /etc/login.defs
+cat /etc/nsswitch.conf
+cat /etc/apt/sources.list
+cat /etc/sudoers.d/90-cloud-init-users
+cat /proc/cpuinfo
+cat /proc/mounts
+cat /proc/cmdline
+cat /proc/filesystems
+cat /proc/swaps
+cat /proc/modules
+cat /proc/partitions
+cat /proc/1/comm
+cat /proc/1/cmdline
+cat /proc/self/status
+cat /proc/sys/kernel/hostname
+cat /proc/sys/kernel/osrelease
+cat /sys/class/dmi/id/product_name
+cat /sys/class/dmi/id/sys_vendor
+cat /sys/hypervisor/type
+cat /root/.bash_history
+cat /root/.bashrc
+cat /root/.profile
+ls /
+ls -la /
+ls -l /
+ls -la /root
+ls -la /home
+ls -la /tmp
+ls -l /var/log
+ls -la /var/log
+ls -l /usr/bin
+ls -l /usr/sbin
+ls -i /etc/passwd
+ls -id /
+ls -li /etc/hostname
+ls /lib/modules
+ls -l /lib/modules
+ls -la /etc/ssh
+ls -ld /tmp
+ls -l /usr/sbin/sshd
+ls -la /var/lib
+ls /etc
+ls -la /etc
+ls /sys
+ls /home
+ls -la /srv
+ls -la /opt
+ls /var/www
+ls -l /etc/cron.d
+stat /etc/hostname
+stat /
+stat /etc/passwd
+stat /bin/ls
+stat /etc/shadow
+stat -c '%n %s %i' /etc/hostname
+stat -c '%i %n' /etc/hostname
+stat -c %y /etc/hostname
+stat -c %i /etc/hostname
+stat -c '%U %G %a' /etc/shadow
+stat -f /
+file /bin/sh
+file /bin/bash
+file /etc/passwd
+file /usr/sbin/sshd
+file /bin/cat
+file /usr/bin/ssh
+file /proc/self/exe
+md5sum /etc/hostname
+sha1sum /etc/hostname
+sha256sum /etc/passwd
+md5sum /etc/passwd
+sha1sum /etc/passwd
+sha256sum /bin/ls
+md5sum /bin/ls
+sha1sum /bin/ls
+sha256sum /usr/sbin/sshd
+md5sum /usr/sbin/sshd
+sha1sum /usr/sbin/sshd
+sha256sum /bin/sh
+md5sum /bin/sh
+sha1sum /bin/sh
+sha256sum /bin/bash
+md5sum /bin/bash
+sha1sum /bin/bash
+sha256sum /etc/os-release
+md5sum /etc/os-release
+sha1sum /etc/os-release
+sha512sum /etc/hostname
+cksum /etc/hostname
+sum /etc/hostname
+getconf PAGE_SIZE
+getconf GNU_LIBPTHREAD_VERSION
+getconf _NPROCESSORS_CONF
+getconf CLK_TCK
+getconf ARG_MAX
+getconf OPEN_MAX
+getconf HOST_NAME_MAX
+getconf -a
+uname -v
+uname -s
+uname -n
+uname -o
+uname -p
+uname -i
+uname -srm
+uname
+id -u
+id -un
+groups
+hostname -I
+hostname -d
+lsb_release -c
+arch
+nproc
+lscpu
+free
+df
+df -T
+df -hT
+mount
+lsblk
+lsblk -f
+lsmod
+lspci
+lsusb
+ip addr
+ip -br a
+ip route
+ip r
+ip link
+ss -tlnp
+ss -tln
+ss -tunap
+ss -s
+ps -o pid,ppid,cmd
+dmesg -T
+locale
+getent group
+getent hosts localhost
+getent passwd root
+last -n 5
+lastlog
+readlink -f /bin/sh
+readlink /bin/sh
+readlink -f /proc/self/exe
+readlink /proc/1/exe
+realpath /bin/sh
+which sha256sum
+which sshd
+which awk
+whereis ssh
+whereis sshd
+type ls
+find /etc -maxdepth 1 -name '*.conf'
+find / -maxdepth 1
+find /home -maxdepth 2
+find /etc/ssh
+du -sh /etc
+du -sh /var/log
+od -An -tx1 -N16 /bin/ls
+xxd -l 16 /bin/ls
+awk -W version
+awk --version
+echo ~root
+ssh -V
+hostid
+basename /etc/hostname
+dirname /etc/hostname
+lsb_release -sc
+cat /etc/ssh/sshd_config.d/*.conf
+ls -l /etc/ssh/sshd_config.d/
+strings /etc/hostname
+du -sh /root
+find /var/log -maxdepth 1 -type f

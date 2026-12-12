@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Run one Cowrie instance (one hardening level) from a shared Cowrie install.
-# Usage: cowrie.sh up <name> <config> [honeyfs dir] | down <name> | status <name>
+# Usage: cowrie.sh up <name> <config> [honeyfs dir] [twin dir] | down <name> | status <name>
+# A twin dir (H4) is a recording made by cowrie/h4/record.py; its commands load through cowrie/h4/pyhook.
 # COWRIE_HOME (default ~/mirage-lab/cowrie) must hold a Cowrie checkout with cowrie-env/.
 set -euo pipefail
 
@@ -12,7 +13,7 @@ inst="$HOME/mirage-lab/testbed/$name"
 
 case "$action" in
 up)
-    cfg=${3:?config}; honeyfs=${4:-}
+    cfg=${3:?config}; honeyfs=${4:-}; twin=${5:-}
     [ -x "$bin" ] || { echo "no Cowrie at $cowrie_home (set COWRIE_HOME)" >&2; exit 1; }
     mkdir -p "$inst/etc" "$inst/var/log/cowrie" "$inst/var/lib/cowrie/downloads" "$inst/var/lib/cowrie/tty" "$inst/var/run"
     cp "$here/$cfg" "$inst/etc/cowrie.cfg"
@@ -20,6 +21,12 @@ up)
     if [ "$name" = cowrie-h0 ]; then rm -f "$inst/etc/userdb.txt"; else cp "$here/cowrie/userdb.txt" "$inst/etc/userdb.txt"; fi
     rm -rf "$inst/honeyfs"
     [ -n "$honeyfs" ] && cp -r "$here/$honeyfs" "$inst/honeyfs"
+    if [ -n "$twin" ]; then
+        [ -f "$here/$twin/replay.json" ] || { echo "$name skipped: no recording in $twin (run cowrie/h4/record.py)"; exit 0; }
+        boot=$(python3 -c 'import json,sys,time; print(max(0, int(time.time() - json.load(open(sys.argv[1]))["boot_epoch"])))' "$here/$twin/identity.json")
+        sed -i "s|@TWIN@|$here/$twin|; s|@BOOT_OFFSET@|$boot|" "$inst/etc/cowrie.cfg"
+        export MIRAGE_TWIN="$here/$twin" PYTHONPATH="$here/cowrie/h4/pyhook${PYTHONPATH:+:$PYTHONPATH}"
+    fi
     if grep -q '^backend = llm' "$inst/etc/cowrie.cfg"; then
         if [ -z "${MIRAGE_LLM_API_KEY:-}" ]; then echo "$name skipped: MIRAGE_LLM_API_KEY not set"; exit 0; fi
         {
