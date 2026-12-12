@@ -20,17 +20,39 @@ $wslPub = '/mnt/' + $key.Substring(0, 1).ToLower() + ($key.Substring(2) -replace
 
 $env:WSLENV = 'MIRAGE_LLM_API_KEY/u:MIRAGE_LLM_MODEL/u:MIRAGE_LLM_HOST/u'
 
-function Get-Banner([int]$Port) {
+function Get-Banner([int]$Port, [string]$HostName = '127.0.0.1') {
+    if (-not $HostName) { return '-' }
     $c = New-Object Net.Sockets.TcpClient
     try {
-        if (-not $c.ConnectAsync('127.0.0.1', $Port).Wait(1500)) { return '-' }
+        if (-not $c.ConnectAsync($HostName, $Port).Wait(1500)) { return '-' }
         $s = $c.GetStream(); $s.ReadTimeout = 1500
         $buf = New-Object byte[] 256; $n = $s.Read($buf, 0, 256)
         return ([Text.Encoding]::ASCII.GetString($buf, 0, $n)).Trim()
     } catch { return '-' } finally { $c.Close() }
 }
 
+# Hyper-V VM targets: reached on their Default Switch address (host-only NAT), port 22.
+function Get-VmIp([string]$Vm) {
+    (Get-VMNetworkAdapter -VMName $Vm -ErrorAction SilentlyContinue).IPAddresses |
+        Where-Object { $_ -match '^\d+\.\d+\.\d+\.\d+$' } | Select-Object -First 1
+}
+
 foreach ($t in $targets) {
+    if ($t.kind -eq 'vm') {
+        if ($Action -eq 'status') {
+            $ip = Get-VmIp $t.vm
+            [pscustomobject]@{ name = $t.name; label = $t.label; port = "$ip`:$($t.port)"; banner = (Get-Banner $t.port $ip) }
+        } elseif ($Action -eq 'up') {
+            if ((Get-VM $t.vm).State -ne 'Running') { Start-VM $t.vm }
+            $ip = $null
+            foreach ($i in 1..60) { $ip = Get-VmIp $t.vm; if ($ip) { break }; Start-Sleep 2 }
+            "$($t.name) up on $ip"
+        } else {
+            if ((Get-VM $t.vm).State -eq 'Running') { Stop-VM $t.vm }
+            "$($t.name) down"
+        }
+        continue
+    }
     if ($Action -eq 'status') {
         [pscustomobject]@{ name = $t.name; label = $t.label; port = $t.port; banner = (Get-Banner $t.port) }
         continue

@@ -1,0 +1,21 @@
+#cloud-config
+# Plain Ubuntu 24.04 server: a freshly provisioned cloud VM with one admin user.
+hostname: web-01
+fqdn: web-01.lab.internal
+users:
+  - name: ops
+    gecos: Ops Admin
+    groups: [sudo, adm]
+    shell: /bin/bash
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
+    lock_passwd: true
+    ssh_authorized_keys:
+      - "@PUBKEY@"
+ssh_pwauth: false
+package_update: true
+packages:
+  - linux-cloud-tools-virtual   # Hyper-V KVP daemon, so the host can read the VM's IP
+  - nginx
+  - unattended-upgrades
+runcmd:
+  - systemctl enable --now nginx

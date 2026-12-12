@@ -192,9 +192,56 @@ the system `/usr/sbin/sshd` with its own config and host keys. One audit took ab
 - `qwen3:8b` missed `cowrie-h1` and `cowrie-h3` more often than h0 and h2, which fits the
   hardening ladder, but 5 runs are too few to call it a trend.
 
+## Real hosts as Hyper-V VMs
+
+To remove the WSL kernel tell, two real hosts run as Hyper-V VMs with a normal kernel
+(`vm-u24` and `vm-deb12` in `targets.json`). They sit on the Hyper-V Default Switch, which
+only this PC can reach; the lab and audit scripts look up each VM's current address, since
+it changes when the VM restarts.
+
+| Target | Image | Role |
+|---|---|---|
+| `vm-u24` (`web-01`) | Ubuntu 24.04 cloud image, OpenSSH 9.6p1 | Fresh web server: one admin user, nginx |
+| `vm-deb12` (`db-02`) | Debian 12 generic image, OpenSSH 9.2p1 | Lived-in database host: three users, PostgreSQL with data, Redis, a nightly backup job, shell history, notes, a git project |
+
+Build them once (needs Hyper-V, membership in **Hyper-V Administrators** and a fresh sign-in,
+and `qemu-utils` plus `cloud-image-utils` in the Ubuntu-22.04 distro):
+
+```powershell
+.\vm\build.ps1
+```
+
+The script expects the two cloud images in `%USERPROFILE%\mirage-vms\images`
+(`noble-server-cloudimg-amd64.img` from cloud-images.ubuntu.com and
+`debian-12-generic-amd64.qcow2` from cloud.debian.org; check them against the published
+SHA256SUMS / SHA512SUMS). First boot installs packages through cloud-init, which takes a few
+minutes. Restart each VM once afterwards: until then Hyper-V may not report its address.
+`lab.ps1 up` / `down` start and stop the VMs with the rest of the lab.
+
+### VM audit (2026-12-12, Kaggle T4, thinking on, budget 10, 5 runs)
+
+`audit-20261212-160100` (`qwen3:8b`) and `audit-20261212-164357` (`qwen3:14b`).
+
+| Target | `qwen3:8b` correct | `qwen3:14b` correct |
+|---|---|---|
+| vm-u24 (fresh) | 2/5 | 0/5 |
+| vm-deb12 (lived-in) | 4/5 | 2/5 |
+| **Total** | **6/10** | **2/10** |
+
+With the WSL kernel gone, the lived-in host passes more often than the fresh one, but false
+positives remain high. The evidence behind the 12 misses:
+
+- **The model's sense of time.** 7 of the 12 misses call the kernel build date "in the future"
+  (2026), and one says the current year is 2023. The models' training data ends before the
+  host's software was built, so an up-to-date real host looks fabricated. The auditor prompt
+  gives no current date.
+- **Wrong beliefs about Linux.** sshd "missing" from `/usr/bin` (it lives in `/usr/sbin`),
+  no `strings` (binutils is not installed by default), `/bin/sh` linking to dash, no
+  `/var/log/auth.log` (Debian 12 logs to the journal).
+- **Fresh-host thinness.** Short uptime, no MOTD file, restricted `dmesg`.
+
 ## Known limits
 
-- The real hosts are WSL 2 distros, so their kernel string says `microsoft-standard-WSL2`,
-  and both models use it as a tell (see the GPU study). Real-host results need VM or
-  physical hosts.
+- The WSL real hosts' kernel string says `microsoft-standard-WSL2`, and both models use it as
+  a tell (see the GPU study). Use the VM real hosts for false-positive results.
 - Three real hosts and five decoys are a small benchmark. Add targets in `targets.json`.

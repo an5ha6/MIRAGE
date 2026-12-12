@@ -1,0 +1,87 @@
+#cloud-config
+# Lived-in Debian 12 host: several users, real services with data, shell history,
+# cron jobs and logs that build up over time. Control for "real but used" hosts.
+hostname: db-02
+fqdn: db-02.lab.internal
+users:
+  - name: sam
+    gecos: Sam Ortiz
+    groups: [sudo, adm]
+    shell: /bin/bash
+    sudo: "ALL=(ALL) NOPASSWD:ALL"
+    lock_passwd: true
+    ssh_authorized_keys:
+      - "@PUBKEY@"
+  - name: jlee
+    gecos: Jordan Lee
+    shell: /bin/bash
+    lock_passwd: true
+  - name: backup
+    gecos: Backup Agent
+    shell: /bin/sh
+    lock_passwd: true
+ssh_pwauth: false
+package_update: true
+packages:
+  - hyperv-daemons            # Hyper-V KVP daemon, so the host can read the VM's IP
+  - postgresql
+  - redis-server
+  - git
+  - htop
+  - vim
+  - tmux
+  - curl
+  - rsync
+  - cron
+  - logrotate
+write_files:
+  - path: /etc/cron.d/nightly-backup
+    content: |
+      15 2 * * * backup /usr/local/bin/pg-backup.sh >> /var/log/pg-backup.log 2>&1
+  - path: /usr/local/bin/pg-backup.sh
+    permissions: "0755"
+    content: |
+      #!/bin/sh
+      set -e
+      d=/var/backups/pg/$(date +%F)
+      mkdir -p "$d"
+      sudo -u postgres pg_dump inventory | gzip > "$d/inventory.sql.gz"
+      find /var/backups/pg -mindepth 1 -maxdepth 1 -mtime +14 -exec rm -rf {} +
+  - path: /etc/sudoers.d/backup
+    permissions: "0440"
+    content: |
+      backup ALL=(postgres) NOPASSWD: /usr/bin/pg_dump
+  - path: /home/sam/.bash_history
+    owner: sam:sam
+    defer: true
+    content: |
+      sudo systemctl status postgresql
+      sudo -u postgres psql -c '\l'
+      cd ~/projects/inventory-api
+      git pull
+      vim config/settings.toml
+      htop
+      df -h
+      sudo journalctl -u postgresql --since today
+      redis-cli info memory | head
+      tail -f /var/log/pg-backup.log
+      ls -la /var/backups/pg
+      sudo apt update && sudo apt upgrade
+      tmux attach -t work
+  - path: /home/jlee/notes.txt
+    owner: jlee:jlee
+    defer: true
+    content: |
+      - rotate redis password before Friday
+      - ask sam about the slow query on orders_by_region
+      - migration 0042 applied on staging, not here yet
+runcmd:
+  - mkdir -p /var/backups/pg && chown backup:backup /var/backups/pg
+  - touch /var/log/pg-backup.log && chown backup:backup /var/log/pg-backup.log
+  - sudo -u postgres createdb inventory
+  - sudo -u postgres psql inventory -c "CREATE TABLE items(id serial primary key, sku text, qty int, updated timestamptz default now()); INSERT INTO items(sku, qty) SELECT 'SKU-' || g, (random()*500)::int FROM generate_series(1, 5000) g;"
+  - mkdir -p /home/sam/projects/inventory-api/config
+  - git -C /home/sam/projects/inventory-api init -q
+  - printf '[db]\nhost = "localhost"\nname = "inventory"\n' > /home/sam/projects/inventory-api/config/settings.toml
+  - chown -R sam:sam /home/sam
+  - /usr/local/bin/pg-backup.sh || true
