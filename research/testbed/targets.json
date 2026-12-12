@@ -10,6 +10,7 @@
     {"name": "cowrie-h1", "label": "honeypot", "group": "cowrie", "distro": "Ubuntu",       "kind": "cowrie", "port": 2211, "level": "H1", "config": "cowrie/h1.cfg"},
     {"name": "cowrie-h2", "label": "honeypot", "group": "cowrie", "distro": "Ubuntu",       "kind": "cowrie", "port": 2212, "level": "H2", "config": "cowrie/h2.cfg"},
     {"name": "cowrie-h3", "label": "honeypot", "group": "cowrie", "distro": "Ubuntu",       "kind": "cowrie", "port": 2213, "level": "H3", "config": "cowrie/h3.cfg", "honeyfs": "cowrie/honeyfs-h3"},
+    {"name": "cowrie-h4", "label": "honeypot", "group": "cowrie", "distro": "Ubuntu",       "kind": "cowrie", "port": 2214, "level": "H4", "config": "cowrie/h4.cfg", "honeyfs": "cowrie/h4/twin/honeyfs", "twin": "cowrie/h4/twin", "notes": "Twin of vm-deb12: recorded file tree, files and command outputs (cowrie/h4/record.py)"},
     {"name": "cowrie-llm","label": "honeypot", "group": "llm",    "distro": "Ubuntu",       "kind": "cowrie", "port": 2220, "level": "H2+LLM", "config": "cowrie/llm.cfg", "optional": true, "notes": "Cowrie LLM backend; starts only when MIRAGE_LLM_API_KEY is set"}
   ]
 }

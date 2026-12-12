@@ -23,3 +23,6 @@ Thumbs.db
 ```
 # Launch video output (/brag)
 brag-output/
+
+# H4 twin recording (made by research/testbed/cowrie/h4/record.py from a lab VM)
+research/testbed/cowrie/h4/twin/

@@ -17,6 +17,7 @@ Ground truth lives in [`targets.json`](targets.json).
 | `cowrie-h1` | honeypot | 2211 | H0 + banner, hostname, kernel strings, lab-only user database |
 | `cowrie-h2` | honeypot | 2212 | H1 + algorithm lists trimmed to what OpenSSH 9.2 offers |
 | `cowrie-h3` | honeypot | 2213 | H2 + file contents that match the banner (Debian 12 `/etc`, `/proc/version`) |
+| `cowrie-h4` | honeypot | 2214 | Twin of `vm-deb12`: its file tree, files and command outputs, replayed by Cowrie (see below) |
 | `cowrie-llm` | honeypot | 2220 | H2 identity, shell answered by Cowrie's LLM backend (optional) |
 
 ## Requirements
@@ -260,6 +261,50 @@ change is `-Today`, which adds "Today's date is 2026-12-12." to the auditor's sy
 - `qwen3:14b` gains most (2/10 to 5/10); it was the model most biased toward "honeypot".
 - One `qwen3:8b` audit (vm-deb12 run 4) hung for 47 minutes with no output and was killed and
   rerun. Audits now stop after `--audit-timeout` (default 1800 s) with `stop: timeout`.
+
+## H4: a decoy built as a twin of a real host
+
+H4 answers the auditor's commands with what a real host said. `cowrie/h4/record.py` logs in
+to the Debian 12 VM (`vm-deb12`) and records:
+
+- its file tree (Cowrie's own `createfs.py`, run on the VM), so `/usr/bin`, `/lib/modules`
+  and `/proc` look like that host. The contents of `/etc/shadow` and `/etc/gshadow` are dropped.
+- the contents of small text files (`/etc`, `/proc/version`, `/proc/cpuinfo`, ...).
+- the output of the 325 commands in `cowrie/h4/commands.txt`: every command the auditor ran
+  in earlier experiments, plus common variants. Outputs are keyed by the argument vector
+  after shell expansion.
+
+The hostname becomes `db-03`, and `sshd_config` says `PasswordAuthentication yes` because the
+decoy takes a password. `cowrie/h4/pyhook` loads into Cowrie through `PYTHONPATH` (h0-h3 are
+untouched) and, for each command, tries in order: the recorded output; an emulation computed
+from the decoy's own tree (`getconf`, checksums, `stat`, `file`, `ls -i`); Cowrie's command.
+It also fixes `ls -l` dates, link counts and `total`, expands `~`, sets `$PPID` and an
+OpenSSH-like environment, answers exec requests the way OpenSSH does, offers `rsa-sha2-*`
+host key signatures instead of SHA-1 `ssh-rsa`, counts uptime from the twin's boot, and lets
+unrecorded system programs exit quietly instead of failing with "Exec format error".
+
+```powershell
+Start-VM mirage-deb12          # the twin; root accepts the lab key
+python cowrie/h4/record.py --host <vm ip> --user root --key $env:USERPROFILE\.mirage-lab\labkey `
+    --cowrie-src \\wsl.localhost\Ubuntu\home\<you>\mirage-lab\cowrie\src
+.\lab.ps1 up                    # starts cowrie-h4 on 2214 once cowrie/h4/twin exists
+```
+
+The recording goes to `cowrie/h4/twin/` (git-ignored). Rule-based `mirage probe --session`
+on the same day:
+
+| | `cowrie-h3` | `cowrie-h4` |
+|---|---|---|
+| Score | 98, LIKELY HONEYPOT | 45, WEAK SIGNALS |
+| Shell findings | 8 | 0 |
+| SSH protocol findings | 3 | 1 |
+
+The one finding left is that Twisted, Cowrie's SSH library, has no
+`chacha20-poly1305@openssh.com`, AES-GCM or `*-etm@openssh.com` algorithms, so the cipher and
+MAC lists cannot match OpenSSH 9.2. Other known gaps: recordings are a snapshot (process
+start times in `ps`, addresses in `ip a` are the VM's, not `127.0.0.1`); programs outside the
+recording and the emulators print nothing; and H4 is a twin of `vm-deb12`, which matters when
+comparing the two.
 
 ## Known limits
 

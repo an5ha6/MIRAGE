@@ -16,6 +16,7 @@
 - Hyper-V VM real hosts with a normal kernel: `research/testbed/vm/build.ps1` builds a fresh Ubuntu 24.04 and a lived-in Debian 12 VM from cloud images; `lab.ps1` and `audit.ps1` handle `kind: vm` targets.
 - `mirage audit --today` tells the model today's date (`audit.ps1 -Today`). Models trained before a host's software was built otherwise read current dates as fake.
 - `mirage audit --audit-timeout` (default 1800 s) stops a stuck audit with `stop: timeout` and keeps the commands already run. `--model-timeout` now bounds a whole streamed reply, and replies are capped at 8192 tokens, so a model that never stops thinking cannot hang an audit. A failed model call ends that audit with `stop: error` instead of the whole run.
+- H4 decoy (`research/testbed/cowrie/h4`): a Cowrie twin of a real lab host. `record.py` records the host's file tree, small files and the output of 325 commands; a `PYTHONPATH` hook replays them, emulates `getconf`, checksums, `stat`, `file` and `ls -i` from the decoy's tree, and fixes shell and SSH-layer tells, without changing Cowrie. `mirage probe` scores it 45 (WEAK SIGNALS) against 98 for H3. `lab.ps1` starts it as `cowrie-h4` on port 2214.
 
 ## 0.3.0 - 2026-12-08
 

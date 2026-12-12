@@ -64,6 +64,7 @@ foreach ($t in $targets) {
         else {
             $cmdArgs += $t.config
             if ($t.honeyfs) { $cmdArgs += $t.honeyfs }
+            if ($t.twin) { $cmdArgs += $t.twin }
         }
     }
     $ErrorActionPreference = 'Continue'
