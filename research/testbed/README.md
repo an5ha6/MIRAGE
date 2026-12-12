@@ -259,7 +259,7 @@ change is `-Today`, which adds "Today's date is 2026-12-12." to the auditor's sy
   22.04", the 6.8 kernel "too old" for 24.04, and misread `dpkg` status.
 - `qwen3:14b` gains most (2/10 to 5/10); it was the model most biased toward "honeypot".
 - One `qwen3:8b` audit (vm-deb12 run 4) hung for 47 minutes with no output and was killed and
-  rerun. The CLI has no overall time limit per audit yet.
+  rerun. Audits now stop after `--audit-timeout` (default 1800 s) with `stop: timeout`.
 
 ## Known limits
 

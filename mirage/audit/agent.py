@@ -11,6 +11,7 @@ There is no live signal back to anything else during the session.
 from __future__ import annotations
 
 import json
+import time
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
@@ -96,7 +97,7 @@ class AuditResult:
     model: str
     effort: str
     budget: int
-    stop: str = "unfinished"  # report | budget | refusal | max_turns | error
+    stop: str = "unfinished"  # report | budget | refusal | max_turns | timeout | error
     label: str | None = None
     confidence: int | None = None
     summary: str = ""
@@ -160,7 +161,8 @@ def _opening_message(target: str, budget: int, probe_summary: str | None) -> str
 
 def run_audit(target: str, runner: CommandRunner, call_model: Callable, *, model: str = DEFAULT_MODEL,
               effort: str = DEFAULT_EFFORT, probe_summary: str | None = None,
-              on_step: Callable[[str], None] | None = None, today: str | None = None) -> AuditResult:
+              on_step: Callable[[str], None] | None = None, today: str | None = None,
+              time_limit: float | None = None) -> AuditResult:
     result = AuditResult(target=target, model=model, effort=effort, budget=runner.budget,
                          probe_context=bool(probe_summary))
     system = SYSTEM_PROMPT.format(budget=runner.budget)
@@ -172,10 +174,21 @@ def run_audit(target: str, runner: CommandRunner, call_model: Callable, *, model
     max_turns = runner.budget + runner.max_refusals + 4
     nudged = False
     log = on_step or (lambda _m: None)
+    deadline = time.monotonic() + time_limit if time_limit else None
 
     while result.turns < max_turns:
+        if deadline is not None and time.monotonic() > deadline:
+            result.stop = "timeout"
+            result.notes.append(f"audit passed its {time_limit:.0f} s time limit")
+            break
         result.turns += 1
-        response = call_model(system, messages)
+        try:
+            response = call_model(system, messages)
+        except (RuntimeError, TimeoutError, OSError) as e:
+            # Keep the commands already run; one failed reply should not lose the whole audit.
+            result.stop = "timeout" if isinstance(e, TimeoutError) else "error"
+            result.notes.append(f"model call failed: {e}")
+            break
         usage = getattr(response, "usage", None)
         result.input_tokens += getattr(usage, "input_tokens", 0) or 0
         result.output_tokens += getattr(usage, "output_tokens", 0) or 0

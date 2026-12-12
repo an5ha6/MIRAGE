@@ -15,6 +15,7 @@
 - The local-model caller retries a request up to 3 times when a tunnel returns HTTP 502 or 524.
 - Hyper-V VM real hosts with a normal kernel: `research/testbed/vm/build.ps1` builds a fresh Ubuntu 24.04 and a lived-in Debian 12 VM from cloud images; `lab.ps1` and `audit.ps1` handle `kind: vm` targets.
 - `mirage audit --today` tells the model today's date (`audit.ps1 -Today`). Models trained before a host's software was built otherwise read current dates as fake.
+- `mirage audit --audit-timeout` (default 1800 s) stops a stuck audit with `stop: timeout` and keeps the commands already run. `--model-timeout` now bounds a whole streamed reply, and replies are capped at 8192 tokens, so a model that never stops thinking cannot hang an audit. A failed model call ends that audit with `stop: error` instead of the whole run.
 
 ## 0.3.0 - 2026-12-08
 

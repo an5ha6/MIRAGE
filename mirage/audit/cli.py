@@ -43,7 +43,9 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     p.add_argument("--ollama-host", default=local.DEFAULT_HOST, help=f"Ollama server (default {local.DEFAULT_HOST})")
     p.add_argument("--think", action="store_true", help="Let the local model think before answering (slower)")
     p.add_argument("--model-timeout", type=float, default=900.0,
-                   help="Seconds to wait for one local-model reply (default 900)")
+                   help="Seconds one local-model reply may take in total (default 900)")
+    p.add_argument("--audit-timeout", type=float, default=1800.0,
+                   help="Seconds one target's audit may take before it stops with no verdict (default 1800)")
     p.add_argument("--today", action="store_true",
                    help="Tell the model today's date (local date of this machine)")
     p.add_argument("--no-probe", action="store_true",
@@ -133,7 +135,8 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"\n== auditing {name}", flush=True)
             res = agent.run_audit(name, runner, call, model=args.model, effort=args.effort,
                                   probe_summary=summary, on_step=log,
-                                  today=datetime.now().date().isoformat() if args.today else None)
+                                  today=datetime.now().date().isoformat() if args.today else None,
+                                  time_limit=args.audit_timeout)
             entry = res.to_dict()
             entry["probe_score"] = score
             reports.append(entry)
