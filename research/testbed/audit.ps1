@@ -9,7 +9,7 @@ param(
     [int]$Budget = 25,
     [ValidateSet('low', 'medium', 'high', 'xhigh', 'max')][string]$Effort = 'high',
     [switch]$Blind,
-    [switch]$Think,
+    [switch]$Think, [switch]$Today,
     [int]$ModelTimeout = 0,
     [string]$OllamaHost = '',
     [int]$Runs = 1,
@@ -44,6 +44,7 @@ $rows = foreach ($t in $targets) {
         if ($Model) { $cmd += @("--model", $Model) }
         if ($Blind) { $cmd += "--no-probe" }
         if ($Think) { $cmd += "--think" }
+        if ($Today) { $cmd += "--today" }
         if ($ModelTimeout) { $cmd += @("--model-timeout", $ModelTimeout) }
         if ($OllamaHost) { $cmd += @("--ollama-host", $OllamaHost) }
         if ($t.kind -eq 'vm') {

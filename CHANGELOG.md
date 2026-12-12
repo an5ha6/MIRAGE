@@ -14,6 +14,7 @@
   Kaggle GPU; `audit.ps1 -OllamaHost <url>` points the audit at it.
 - The local-model caller retries a request up to 3 times when a tunnel returns HTTP 502 or 524.
 - Hyper-V VM real hosts with a normal kernel: `research/testbed/vm/build.ps1` builds a fresh Ubuntu 24.04 and a lived-in Debian 12 VM from cloud images; `lab.ps1` and `audit.ps1` handle `kind: vm` targets.
+- `mirage audit --today` tells the model today's date (`audit.ps1 -Today`). Models trained before a host's software was built otherwise read current dates as fake.
 
 ## 0.3.0 - 2026-12-08
 
