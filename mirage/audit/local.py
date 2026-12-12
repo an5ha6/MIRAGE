@@ -84,8 +84,12 @@ def from_ollama_reply(reply: dict, turn: int) -> NS:
     return NS(content=blocks, stop_reason=stop, usage=usage)
 
 
-def merge_stream(lines) -> dict:
-    """Fold Ollama's streamed NDJSON chunks into one reply shaped like a non-streamed one."""
+def merge_stream(lines, deadline: float | None = None) -> dict:
+    """Fold Ollama's streamed NDJSON chunks into one reply shaped like a non-streamed one.
+
+    ``deadline`` is a ``time.monotonic()`` value: a stream that keeps sending past it is cut,
+    because a socket timeout only catches a stream that goes silent.
+    """
     text: list[str] = []
     calls: list[dict] = []
     last: dict = {}
@@ -93,6 +97,8 @@ def merge_stream(lines) -> dict:
         raw = raw.strip()
         if not raw:
             continue
+        if deadline is not None and time.monotonic() > deadline:
+            raise TimeoutError("model reply took longer than the model timeout")
         chunk = json.loads(raw)
         if "error" in chunk:
             raise RuntimeError(f"Ollama error: {chunk['error']}")
@@ -110,11 +116,14 @@ def _is_local(host: str) -> bool:
 
 
 def ollama_caller(tools: list[dict], model: str = DEFAULT_LOCAL_MODEL, host: str = DEFAULT_HOST,
-                  num_ctx: int = 16384, think: bool = False, timeout: float = 900.0) -> Callable:
+                  num_ctx: int = 16384, think: bool = False, timeout: float = 900.0,
+                  max_reply_tokens: int = 8192) -> Callable:
     """Return a function with the same signature as ``agent.anthropic_caller``'s.
 
     A remote host (for example a GPU notebook behind a tunnel) gets a streamed reply,
     because tunnels drop a request that sends nothing back for about 100 seconds.
+    ``timeout`` bounds the whole reply, and ``max_reply_tokens`` stops a model that never
+    stops thinking.
     """
     url = host.rstrip("/") + "/api/chat"
     ollama_tools = to_ollama_tools(tools)
@@ -130,14 +139,16 @@ def ollama_caller(tools: list[dict], model: str = DEFAULT_LOCAL_MODEL, host: str
             "tools": ollama_tools,
             "stream": stream,
             "think": think,
-            "options": {"num_ctx": num_ctx, "temperature": 0.2},
+            "options": {"num_ctx": num_ctx, "temperature": 0.2, "num_predict": max_reply_tokens},
         }
         data = json.dumps(body).encode()
         for attempt in range(1, RETRIES + 1):
             req = urllib.request.Request(url, data=data, headers={"Content-Type": "application/json"})
             try:
                 with urllib.request.urlopen(req, timeout=timeout) as resp:
-                    reply = merge_stream(line.decode() for line in resp) if stream else json.loads(resp.read())
+                    deadline = time.monotonic() + timeout
+                    reply = (merge_stream((line.decode() for line in resp), deadline) if stream
+                             else json.loads(resp.read()))
                 return from_ollama_reply(reply, turn)
             except urllib.error.HTTPError as e:
                 # A tunnel answers 502/524 when the model is still loading and sends nothing for ~100 s.

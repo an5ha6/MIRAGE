@@ -1,5 +1,6 @@
 """Tests for the LLM realism auditor: command policy, budget and agent loop (no network, no API)."""
 
+import json
 from types import SimpleNamespace as NS
 
 import pytest
@@ -251,3 +252,48 @@ def test_tunnel_timeout_is_retried(monkeypatch):
     call = local.ollama_caller([], host="https://x.trycloudflare.com")
     res = call("sys", [{"role": "user", "content": "hi"}])
     assert len(calls) == 2 and res.content[0].text == "ok"
+
+
+def test_audit_stops_at_its_time_limit(monkeypatch):
+    clock = iter([0.0, 0.0, 50.0])  # start, before turn 1, before turn 2
+    monkeypatch.setattr(agent.time, "monotonic", lambda: next(clock))
+    call = scripted([_response(_tool("run_command", {"command": "id", "why": "x"}, "t1"))])
+    res = agent.run_audit("lab:2201", CommandRunner(FakeShell(), budget=5), call, time_limit=30)
+    assert res.stop == "timeout" and res.label is None
+    assert len(res.commands) == 1 and "30 s time limit" in res.notes[0]
+
+
+def test_failed_model_call_keeps_the_audit():
+    def call(system, messages):
+        raise TimeoutError("model reply took longer than the model timeout")
+
+    res = agent.run_audit("lab:2201", CommandRunner(FakeShell(), budget=3), call)
+    assert res.stop == "timeout" and "model call failed" in res.notes[0]
+
+
+def test_merge_stream_cuts_a_reply_past_its_deadline(monkeypatch):
+    from mirage.audit import local
+    monkeypatch.setattr(local.time, "monotonic", lambda: 100.0)
+    with pytest.raises(TimeoutError):
+        local.merge_stream(['{"message":{"content":"still thinking"},"done":false}'], deadline=50.0)
+
+
+def test_reply_length_is_capped(monkeypatch):
+    import io
+    from mirage.audit import local
+    sent = []
+
+    class Resp(io.BytesIO):
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    def fake_urlopen(req, timeout):
+        sent.append(json.loads(req.data))
+        return Resp(b'{"message":{"content":"ok"},"done":true}\n')
+
+    monkeypatch.setattr(local.urllib.request, "urlopen", fake_urlopen)
+    local.ollama_caller([], host="https://x.trycloudflare.com", max_reply_tokens=4096)("sys", [])
+    assert sent[0]["options"]["num_predict"] == 4096
