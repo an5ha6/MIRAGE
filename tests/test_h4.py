@@ -56,6 +56,60 @@ def test_recorded_inodes_are_reused(h4):
     assert h4.inode("/etc/other") == h4.inode("/etc/other") > 100000
 
 
+PS = ("USER         PID %CPU %MEM    VSZ   RSS TTY      STAT START   TIME COMMAND\n"
+      "root           1  0.0  1.9 102116 12216 ?        Ss   15:01   0:00 /sbin/init\n"
+      "root        1709  2.1  1.7  17696 10892 ?        Ss   15:08   0:00 sshd: root@notty\n")
+
+
+def test_ps_start_is_redated_days_later(h4):
+    boot = time.mktime((2026, 12, 12, 15, 1, 21, 0, 0, -1))
+    login = time.mktime((2026, 12, 16, 13, 48, 0, 0, 0, -1))
+    out = h4.ps_restamp(PS, boot, login, now=login + 30).splitlines()
+    assert out[1].split()[8] == "Dec12"            # boot-time process: date, not a clock time
+    assert out[2].split()[8] == "13:48"            # the session started at login
+    assert len(out[1]) == len(PS.splitlines()[1])  # columns stay aligned
+
+
+def test_ps_start_keeps_the_time_on_the_same_day(h4):
+    boot = time.mktime((2026, 12, 12, 15, 1, 21, 0, 0, -1))
+    out = h4.ps_restamp(PS, boot, boot + 600, now=boot + 3600)
+    assert out.splitlines()[1].split()[8] == "15:01"
+
+
+def test_ls_columns_run_down_then_across(h4):
+    names = ["alpha", "bravo", "charlie", "delta", "echo"]
+    assert h4.ls_columns(names, 20) == "alpha    delta\nbravo    echo\ncharlie\n"
+    assert h4.ls_columns(names, 30) == "alpha  charlie  echo\nbravo  delta\n"
+    assert h4.ls_columns(names, 80) == "alpha  bravo  charlie  delta  echo\n"
+    assert h4.ls_columns(["only"], 80) == "only\n"
+
+
+TREE = {"/": ["etc", "home"], "/etc": ["ssh", "hosts", ".hidden"],
+        "/etc/ssh": ["moduli", "ssh_host_rsa_key", "ssh_host_rsa_key.pub", "sshd_config"], "/home": []}
+
+
+def test_globs_expand_like_bash(h4):
+    def listdir(p):
+        return TREE.get(p.rstrip("/") or "/")
+    assert h4.expand_glob("/etc/ssh/ssh_host_*", listdir, "/") == [
+        "/etc/ssh/ssh_host_rsa_key", "/etc/ssh/ssh_host_rsa_key.pub"]
+    assert h4.expand_glob("ssh/*_config", listdir, "/etc") == ["ssh/sshd_config"]
+    assert h4.expand_glob("/etc/*", listdir, "/") == ["/etc/hosts", "/etc/ssh"]   # no dotfiles
+    assert h4.expand_glob("/home/*.conf", listdir, "/") == ["/home/*.conf"]       # no match: kept
+    assert h4.expand_glob("/e*/ssh/moduli", listdir, "/") == ["/etc/ssh/moduli"]
+    assert h4.expand_glob("plain", listdir, "/") == ["plain"]
+
+
+def test_timedatectl_status(h4):
+    out = h4.timedatectl_status(time.mktime((2026, 12, 16, 15, 0, 0, 0, 0, -1)) - time.timezone, "Etc/UTC")
+    assert "Time zone: Etc/UTC (UTC, +0000)" in out and "System clock synchronized: yes" in out
+
+
+def test_uptime_pretty(h4):
+    assert h4.uptime_pretty(3 * 86400 + 22 * 3600 + 46 * 60 + 5) == "up 3 days, 22 hours, 46 minutes"
+    assert h4.uptime_pretty(3660) == "up 1 hour, 1 minute"
+
+
 def test_shadow_has_no_hashes_and_locks_people():
     sys.path.insert(0, str(H4))
     try:

@@ -4,11 +4,15 @@ Loaded into Cowrie by ``sitecustomize.py`` when ``MIRAGE_TWIN`` names a director
 made by ``record.py``. Three layers, tried in order for each command:
 
 1. Replay: the twin's recorded output for the same argument vector.
+1. Replay: the twin's recorded output for the same argument vector. A recorded
+   ``ps`` listing is re-dated for the decoy's clock and the visitor's login.
 2. Emulation: getconf, the checksum tools, stat and file, computed from the
-   decoy's own file tree so answers stay consistent with ``ls`` and ``cat``.
+   decoy's own file tree so answers stay consistent with ``ls`` and ``cat``;
+   ``who -b``/``-r`` and ``uptime -s``/``-p`` from the decoy's boot time.
 3. Cowrie's own command, if it has one.
 
-It also makes ``ls -l`` print dates the way coreutils does in the C locale,
+It also makes ``ls`` lay out names as coreutils does (columns down then across on
+a terminal, one per line into a pipe), prints ``ls -l`` dates the way coreutils does in the C locale,
 expands ``~`` for echo, and lets other system programs run silently instead of
 failing with "Exec format error". Every change is in this file; Cowrie itself is untouched.
 """
@@ -29,8 +33,16 @@ from cowrie.shell.command import HoneyPotCommand
 
 PATH_DIRS = ("/usr/bin", "/bin", "/usr/sbin", "/sbin")
 SUMS = {"md5sum": "md5", "sha1sum": "sha1", "sha256sum": "sha256", "sha512sum": "sha512"}
-EMULATED = set(SUMS) | {"getconf", "stat", "file"}
+EMULATED = set(SUMS) | {"getconf", "stat", "file", "who", "uptime", "timedatectl"}
+# Programs whose arguments are patterns, not paths: bash would expand an unquoted glob,
+# but these are almost always given quoted ones, and Cowrie has lost the quotes.
+PATTERN_PROGS = {"find", "grep", "egrep", "fgrep", "awk", "sed", "locate", "expr", "test", "["}
+GLOB_CHARS = re.compile(r"[*?\[]")
 SIX_MONTHS = 182 * 24 * 3600
+DAY = 24 * 3600
+# Processes of the recorder's own login in a recorded ps listing; on the decoy they
+# belong to the visitor's session, so they started when it logged in.
+SESSION_PROCESS = re.compile(r"(sshd: \S+@|-?bash\b|ps\b|(/bin/)?sh -c|sudo\b)")
 
 
 def load(twin: Path) -> dict:
@@ -63,6 +75,124 @@ def ls_date(mtime: float, now: float | None = None) -> str:
     t = time.localtime(mtime)
     day = f"{time.strftime('%b', t)} {t.tm_mday:>2}"
     return f"{day} {time.strftime('%H:%M', t)}" if abs(now - mtime) < SIX_MONTHS else f"{day}  {t.tm_year}"
+
+
+def ps_stamp(start: float, now: float) -> str:
+    """procps START/STIME: the time for the last 24 hours, else month and day, else year."""
+    t = time.localtime(start)
+    if now - start < DAY:
+        return time.strftime("%H:%M", t)
+    if time.localtime(now).tm_year == t.tm_year:
+        return time.strftime("%b%d", t)
+    return f"{t.tm_year:>5}"
+
+
+def ps_restamp(text: str, boot: float, login: float, now: float | None = None) -> str:
+    """Re-date a recorded ps listing for the decoy's clock.
+
+    The recording printed ``15:01`` for processes started on the day it was made. Days
+    later a real ps prints ``Dec12`` for those, and the visitor's own session processes
+    started at login. Both are worked out from the boot time, since every recorded
+    process started on or after it.
+    """
+    now = time.time() if now is None else now
+    lines = text.split("\n")
+    if not lines:
+        return text
+    header = lines[0].split()
+    col = next((i for i, h in enumerate(header) if h in ("START", "STIME")), None)
+    cmd_at = max(lines[0].find("COMMAND"), lines[0].find("CMD"))
+    if col is None:
+        return text
+    b = time.localtime(boot)
+    out = [lines[0]]
+    for line in lines[1:]:
+        fields = list(re.finditer(r"\S+", line))
+        if len(fields) <= col or not re.fullmatch(r"\d\d:\d\d", fields[col].group()):
+            out.append(line)
+            continue
+        hh, mm = map(int, fields[col].group().split(":"))
+        start = time.mktime((b.tm_year, b.tm_mon, b.tm_mday, hh, mm, 0, 0, 0, -1))
+        if start < boot - 60:
+            start += DAY
+        command = line[cmd_at:] if cmd_at >= 0 else ""
+        if start > boot + 300 and SESSION_PROCESS.match(command):
+            start = login
+        f = fields[col]
+        out.append(line[:f.start()] + ps_stamp(start, now) + line[f.end():])
+    return "\n".join(out)
+
+
+def ls_columns(names: list[str], width: int) -> str:
+    """coreutils ls -C: names down then across, as many columns as fit the width."""
+    if not names:
+        return ""
+    n = len(names)
+    best = (n, [max(map(len, names))])
+    for cols in range(min(n, max(1, width // 3)), 1, -1):
+        rows = -(-n // cols)
+        used = -(-n // rows)
+        widths = [max(len(names[c * rows + r]) for r in range(rows) if c * rows + r < n) for c in range(used)]
+        if sum(widths) + 2 * (used - 1) < width:
+            best = (rows, widths)
+            break
+    rows, widths = best
+    lines = []
+    for r in range(rows):
+        cells = [(names[c * rows + r], widths[c]) for c in range(len(widths)) if c * rows + r < n]
+        lines.append("".join(name.ljust(w + 2) for name, w in cells[:-1]) + cells[-1][0])
+    return "".join(f"{line}\n" for line in lines)
+
+
+def expand_glob(pattern: str, listdir, cwd: str) -> list[str]:
+    """bash pathname expansion of one word, sorted, with the word kept when nothing matches.
+
+    ``listdir(path)`` returns the names in an absolute directory, or None if it is not one.
+    A leading dot is matched only by a pattern that starts with one, as in bash.
+    """
+    import fnmatch
+    import posixpath
+
+    if not GLOB_CHARS.search(pattern):
+        return [pattern]
+    absolute = pattern.startswith("/")
+    parts = [p for p in pattern.split("/") if p]
+    found = [("/" if absolute else "", "/" if absolute else cwd)]  # (shown prefix, real dir)
+    for i, part in enumerate(parts):
+        last = i == len(parts) - 1
+        nxt = []
+        for shown, real in found:
+            if not GLOB_CHARS.search(part):
+                exists = part in (listdir(real) or []) if last else listdir(posixpath.join(real, part)) is not None
+                names = [part] if exists else []
+            else:
+                names = sorted(n for n in (listdir(real) or [])
+                               if fnmatch.fnmatchcase(n, part) and (part.startswith(".") or not n.startswith(".")))
+            for n in names:
+                nxt.append((shown + n if not shown or shown.endswith("/") else f"{shown}/{n}",
+                            posixpath.join(real, n)))
+        found = nxt
+    return [shown for shown, _ in found] or [pattern]
+
+
+def timedatectl_status(now: float, zone: str) -> str:
+    """systemd 252 ``timedatectl`` for a host on UTC with NTP in sync."""
+    utc = time.strftime("%a %Y-%m-%d %H:%M:%S", time.gmtime(now))
+    return (f"               Local time: {utc} UTC\n"
+            f"           Universal time: {utc} UTC\n"
+            f"                 RTC time: {utc}\n"
+            f"                Time zone: {zone} (UTC, +0000)\n"
+            "System clock synchronized: yes\n"
+            "              NTP service: active\n"
+            "          RTC in local TZ: no\n")
+
+
+def uptime_pretty(seconds: float) -> str:
+    """procps ``uptime -p``."""
+    minutes = int(seconds // 60)
+    parts = [(minutes // 1440, "day"), (minutes // 60 % 24, "hour"), (minutes % 60, "minute")]
+    words = [f"{v} {u}{'' if v == 1 else 's'}" for v, u in parts if v]
+    return "up " + (", ".join(words) if words else "0 minutes")
 
 
 def make_commands(replay: dict, original: dict) -> dict:
@@ -99,15 +229,23 @@ class _Twin(HoneyPotCommand):
             # hostname), so hash what cat would show rather than the recording.
             hit = None
         if hit is not None:
-            self.write(hit["stdout"])
+            out = hit["stdout"]
+            if self.prog == "ps":
+                out = ps_restamp(out, self._boot(), self.protocol.logintime)
+            elif self.prog == "ls" and out and stdout_is_tty(self) and not _ls_listing(args):
+                # Recorded without a terminal (one name per line); a terminal gets columns.
+                out = ls_columns(out.splitlines(), _width(self))
+            self.write(out)
             if hit["stderr"]:
                 self.errorWrite(hit["stderr"])
             self.exit(hit["exit"])
             return
         emulate = self.emulate_sum if self.prog in SUMS else getattr(self, f"emulate_{self.prog}", None)
         if emulate is not None:
-            self.exit(emulate(args))
-            return
+            status = emulate(args)
+            if status is not None:
+                self.exit(status)
+                return
         if self.has_original:
             self.args = args
             return super().start()
@@ -188,6 +326,43 @@ class _Twin(HoneyPotCommand):
                 continue
             self.write(self._stat_line(arg, path, node, fmt))
         return status
+
+    def emulate_who(self, args: list[str]) -> int | None:
+        """who -b and -r from the decoy's boot time; anything else is Cowrie's who."""
+        flags = "".join(a[1:] for a in args if a.startswith("-") and not a.startswith("--"))
+        flags += "b" if "--boot" in args else ""
+        flags += "r" if "--runlevel" in args else ""
+        if not flags or set(flags) - {"b", "r"}:
+            return None
+        stamp = time.strftime("%Y-%m-%d %H:%M", time.localtime(self._boot()))
+        if "b" in flags:
+            self.write(f"         system boot  {stamp}\n")
+        if "r" in flags:
+            self.write(f"         run-level 5  {stamp}\n")
+        return 0
+
+    def emulate_uptime(self, args: list[str]) -> int | None:
+        """uptime -s and -p; plain uptime is Cowrie's, which already uses the boot offset."""
+        if any(a in ("-s", "--since") for a in args):
+            self.write(time.strftime("%Y-%m-%d %H:%M:%S\n", time.localtime(self._boot())))
+            return 0
+        if any(a in ("-p", "--pretty") for a in args):
+            self.write(uptime_pretty(time.time() - self._boot()) + "\n")
+            return 0
+        return None
+
+    def emulate_timedatectl(self, args: list[str]) -> int | None:
+        if args and args != ["status"]:
+            return None
+        try:
+            zone = self.fs.file_contents("/etc/timezone").decode().strip() or "Etc/UTC"
+        except Exception:
+            zone = "Etc/UTC"
+        self.write(timedatectl_status(time.time(), zone))
+        return 0
+
+    def _boot(self) -> float:
+        return time.time() - self.protocol.uptime()
 
     def emulate_file(self, args: list[str]) -> int:
         for arg in [a for a in args if not a.startswith("-")]:
@@ -318,6 +493,17 @@ class _LsDates(HoneyPotCommand):
             lines.insert(0, f"total {total}")
         super().write("".join(f"{line}\n" for line in lines))
 
+    def do_ls_normal(self, path: str, name: str) -> None:
+        """Columns down then across on a terminal; one name per line into a pipe or file."""
+        files = self.get_dir_files(path, name)
+        if not files:
+            return
+        names = [x[fs.A_NAME] for x in files]
+        if stdout_is_tty(self):
+            self.write(ls_columns(names, _width(self)))
+        else:
+            self.write("".join(f"{n}\n" for n in names))
+
     def _links(self, path: str) -> int:
         node = self.fs.getfile(path)
         if node is None or not isinstance(node[fs.A_CONTENTS], list):
@@ -336,6 +522,33 @@ class _LsDates(HoneyPotCommand):
                 super().write("".join(f"{inode(f'{path.rstrip(chr(47))}/{n}')} {n}\n" for n in names))
             else:
                 super().write(f"{inode(path)} {arg}\n")
+
+
+def stdout_is_tty(cmd) -> bool:
+    """True when the command's stdout is the visitor's terminal: not a pipe, a file or an exec channel."""
+    from cowrie.shell.pipe import FD_TERMINAL
+    from cowrie.shell.protocol import HoneyPotExecProtocol
+
+    if isinstance(cmd.protocol, HoneyPotExecProtocol):
+        return False
+    targets = getattr(cmd.pp, "targets", None)
+    if targets is None:
+        return True
+    target = targets.get(1)
+    return bool(target) and target[0] == FD_TERMINAL
+
+
+def _width(cmd) -> int:
+    try:
+        return int(cmd.protocol.user.windowSize[1]) or 80
+    except (AttributeError, IndexError, TypeError, ValueError):
+        return 80
+
+
+def _ls_listing(args: list[str]) -> bool:
+    """ls flags that print one entry per line whatever stdout is."""
+    flags = "".join(a[1:] for a in args if a.startswith("-") and not a.startswith("--"))
+    return bool(set(flags) & set("l1gno"))
 
 
 def _getconf_table(replay: dict) -> dict:
@@ -374,8 +587,35 @@ def install(protocol_module) -> int:
         return script(self, path, name)
 
     base.scriptcmd = scriptcmd
+    patch_globbing()
     patch_session_layer()
     return len(added)
+
+
+def patch_globbing() -> None:
+    """Expand unquoted globs as bash does. Cowrie's parser leaves this to each command,
+    and most (ls, cat, head ...) never do it, so ``ls /etc/ssh/ssh_host_*`` found nothing."""
+    import posixpath
+
+    init = HoneyPotCommand.__init__
+
+    def __init__(self, protocol, *args):
+        init(self, protocol, *args)
+        prog = posixpath.basename(getattr(getattr(self, "pp", None), "argv0", None) or "")
+        if prog in PATTERN_PROGS or not any(GLOB_CHARS.search(a) for a in self.args):
+            return
+
+        def listdir(path: str):
+            try:
+                return self.fs.listdir(path) if self.fs.isdir(path) else None
+            except Exception:
+                return None
+
+        cwd = getattr(self, "cwd", "/")
+        self.args = [w for a in self.args for w in
+                     (expand_glob(a, listdir, cwd) if not a.startswith("-") else [a])]
+
+    HoneyPotCommand.__init__ = __init__
 
 
 def patch_session_layer() -> None:
