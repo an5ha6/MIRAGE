@@ -19,6 +19,7 @@
 - H4 decoy (`research/testbed/cowrie/h4`): a Cowrie twin of a real lab host. `record.py` records the host's file tree, small files and the output of 325 commands; a `PYTHONPATH` hook replays them, emulates `getconf`, checksums, `stat`, `file` and `ls -i` from the decoy's tree, and fixes shell and SSH-layer tells, without changing Cowrie. `mirage probe` scores it 45 (WEAK SIGNALS) against 98 for H3. `lab.ps1` starts it as `cowrie-h4` on port 2214.
 - `research/testbed/colab/audit_colab.ipynb`: runs Ollama, the Cowrie decoys H0-H4 and the auditor in one Colab runtime over `127.0.0.1`, saving results to Google Drive and resuming after a disconnect.
 - H4 expands unquoted globs, answers `who -b`/`-r`, `uptime -s`/`-p` and `timedatectl` from its boot time, re-dates recorded `ps` start times, and lays out `ls` output as coreutils does (one name per line into a pipe). These were the tells the Colab audit found.
+- `audit_colab.ipynb` takes `EXTRA_ARGS` for extra `mirage audit` flags, such as `--no-probe` for a blind audit.
 
 ## 0.3.0 - 2026-12-08
 
