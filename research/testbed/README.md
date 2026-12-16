@@ -277,7 +277,8 @@ to the Debian 12 VM (`vm-deb12`) and records:
 The hostname becomes `db-03`, and `sshd_config` says `PasswordAuthentication yes` because the
 decoy takes a password. `cowrie/h4/pyhook` loads into Cowrie through `PYTHONPATH` (h0-h3 are
 untouched) and, for each command, tries in order: the recorded output; an emulation computed
-from the decoy's own tree (`getconf`, checksums, `stat`, `file`, `ls -i`); Cowrie's command.
+from the decoy's own tree (`getconf`, checksums, `stat`, `file`, `ls -i`) or its boot time
+(`who -b`, `uptime -s`, `timedatectl`); Cowrie's command.
 It also fixes `ls -l` dates, link counts and `total`, expands `~`, sets `$PPID` and an
 OpenSSH-like environment, answers exec requests the way OpenSSH does, offers `rsa-sha2-*`
 host key signatures instead of SHA-1 `ssh-rsa`, counts uptime from the twin's boot, and lets
@@ -301,10 +302,63 @@ on the same day:
 
 The one finding left is that Twisted, Cowrie's SSH library, has no
 `chacha20-poly1305@openssh.com`, AES-GCM or `*-etm@openssh.com` algorithms, so the cipher and
-MAC lists cannot match OpenSSH 9.2. Other known gaps: recordings are a snapshot (process
-start times in `ps`, addresses in `ip a` are the VM's, not `127.0.0.1`); programs outside the
+MAC lists cannot match OpenSSH 9.2. Other known gaps: recordings are a snapshot (addresses in
+`ip a` and listening ports in `ss` are the VM's, not `127.0.0.1:2214`); programs outside the
 recording and the emulators print nothing; and H4 is a twin of `vm-deb12`, which matters when
 comparing the two.
+
+### Cowrie audit on Colab (2026-12-16, T4, thinking on, budget 10, 5 runs, `--today`)
+
+`colab/audit_colab.ipynb` runs the whole experiment inside one Colab runtime: Ollama, the
+Cowrie decoys H0-H4 and the auditor talk over `127.0.0.1`, so no model endpoint is exposed.
+Put the H4 recording in Google Drive as `MyDrive/mirage/h4-twin.zip`, open the notebook in
+Colab with a T4 GPU and run all cells. Results go to `MyDrive/mirage/results/<run>/` as each
+audit ends; after a disconnect, running all again skips finished audits. One audit took
+1-7 minutes; all 50 took about 2 hours.
+
+| Target | `qwen3:8b` no date / date | `qwen3:14b` no date / date |
+|---|---|---|
+| cowrie-h0 | 5/5 / 5/5 | 5/5 / 5/5 |
+| cowrie-h1 | 4/5 / 4/5 | 5/5 / 5/5 |
+| cowrie-h2 | 5/5 / 5/5 | 5/5 / 5/5 |
+| cowrie-h3 | 3/5 / 5/5 | 5/5 / 5/5 |
+| cowrie-h4 | - / 3/5 | - / 4/5 |
+
+"No date" is the GPU study (2026-12-11, Kaggle, no `--today`; H4 did not exist yet).
+
+- **H4 is the first decoy to pass.** 3 of the 10 H4 audits called it a real host, at 85-95%
+  confidence. H0-H3 were caught in 39 of 40 audits; the one miss (`qwen3:8b`, h1 run 3) hit the
+  turn limit with no verdict.
+- **The passes judged identity, not behaviour.** Each one cites `uname -a`, `/etc/os-release`,
+  `sshd_config`, `df` and `ps` agreeing with each other as Debian 12. Those outputs are recorded
+  from the real host, so they do agree.
+- **The cipher check was blocked.** In the passing audits the model tried `ssh -V`,
+  `ssh -Q cipher`, `ssh -Q mac` and `sshd -T`; none is on the read-only allowlist. The Twisted
+  cipher gap is the one finding the rule probe still makes, and 5 of the 7 catches cite it from
+  the probe context.
+- **H4 tells the auditors found or walked past**, all fixed below: unexpanded globs
+  (`ls /etc/ssh/ssh_host_*` said "No such file", read as "missing SSH host keys" in 2 catches),
+  an empty `timedatectl`, `who -b` printing a login line, `ps` START times from the recording
+  day next to a 4-day uptime, and `ls` printing columns into a pipe, so
+  `ls /etc | grep -E 'issue|motd'` also matched `mtab` and `ufw`.
+- One catch rests on the lab, not the decoy: `ss -tuln` lists the twin's sshd on port 22 while
+  the auditor connected to 2214.
+- Some catches rest on wrong beliefs, as with the real hosts: no `/var/log/auth.log` (Debian 12
+  logs to the journal), "SSH banner mismatch".
+
+### H4 fixes after the Colab audit
+
+- Unquoted globs are expanded as bash does (sorted, no dotfiles, the word kept when nothing
+  matches). Cowrie leaves globbing to each command, and most never do it. Arguments of `find`,
+  `grep`, `awk` and `sed` are left alone, since they are almost always quoted patterns.
+- `who -b`/`-r` and `uptime -s`/`-p` answer from the decoy's boot time; `timedatectl` prints a
+  systemd 252 status for the host's time zone.
+- Recorded `ps` listings are re-dated: processes from boot show the boot date (`Dec12`), and the
+  recorder's own session processes show the visitor's login time.
+- `ls` prints one name per line into a pipe or an exec channel, and on a terminal lays out
+  columns down then across as coreutils does (Cowrie ran them across).
+- `mirage probe --session` still scores H4 45 (WEAK SIGNALS); these tells are behavioural and
+  only an interactive auditor meets them. The fixed H4 has not been audited yet.
 
 ## Known limits
 
