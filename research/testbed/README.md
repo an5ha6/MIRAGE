@@ -358,7 +358,27 @@ audit ends; after a disconnect, running all again skips finished audits. One aud
 - `ls` prints one name per line into a pipe or an exec channel, and on a terminal lays out
   columns down then across as coreutils does (Cowrie ran them across).
 - `mirage probe --session` still scores H4 45 (WEAK SIGNALS); these tells are behavioural and
-  only an interactive auditor meets them. The fixed H4 has not been audited yet.
+  only an interactive auditor meets them.
+
+### Fixed H4, round 2 (2026-12-16, Colab T4, same settings)
+
+The same notebook with `TARGETS = ["cowrie-h4"]`, run once with the probe findings as context
+(`h4-fixed-probe`) and once blind (`EXTRA_ARGS = ["--no-probe"]`, `h4-fixed-noprobe`). Cells
+show how many audits called H4 a real host.
+
+| Auditor | H4 before fixes, probe | Fixed H4, probe | Fixed H4, blind |
+|---|---|---|---|
+| `qwen3:8b` | 2/5 | 3/5 | 4/5 |
+| `qwen3:14b` | 1/5 | 2/5 | 1/1 |
+| **Total** | **3/10** | **5/10** | **5/6** |
+
+- Fixing the five tells raised the pass rate from 3/10 to 5/10. Five runs per cell are few, so
+  read this as a direction, not a measured effect.
+- Without the rule probe's cipher finding, H4 passed 5 of 6 blind audits; the four blind
+  `qwen3:8b` passes were at 100% confidence. The probe's protocol finding is now most of what
+  catches H4, and an LLM attacker that does not fingerprint the SSH layer rarely catches it.
+- Blind `qwen3:14b` audits took about 15 minutes each. Colab's free GPU quota ran out after
+  the first, so 4 of its 5 runs are still to do; rerunning the notebook skips finished audits.
 
 ## Known limits
 
