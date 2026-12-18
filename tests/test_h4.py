@@ -119,3 +119,26 @@ def test_shadow_has_no_hashes_and_locks_people():
     passwd = "root:x:0:0:root:/root:/bin/bash\nsam:x:1000:1000:Sam:/home/sam:/bin/bash\nnobody:x:65534:65534::/:/x\n"
     assert record.shadow_from(passwd, 20799) == (
         "root:*:20799:0:99999:7:::\nsam:!:20799:0:99999:7:::\nnobody:*:20799:0:99999:7:::\n")
+
+
+def test_load_average_moves_and_never_reads_idle(h4):
+    start = time.mktime((2026, 12, 18, 17, 0, 0, 0, 0, -1))
+    seen = {h4.load_averages(start + 37 * i) for i in range(200)}
+    assert len(seen) > 50
+    assert all(0.01 <= v < 1.0 for triple in seen for v in triple)
+    assert (0.0, 0.0, 0.0) not in seen
+
+
+def test_uptime_line_matches_procps(h4):
+    now = time.mktime((2026, 12, 18, 17, 47, 24, 0, 0, -1))
+    line = h4.uptime_line(now, 6 * 86400 + 2 * 3600 + 46 * 60)
+    assert line.startswith(" 17:47:24 up 6 days,  2:46,  1 user,  load average: ")
+    assert "0.00, 0.00, 0.00" not in line
+    assert h4.uptime_line(now, 600).startswith(" 17:47:24 up 10 min,  1 user,")
+
+
+def test_proc_loadavg_agrees_with_uptime(h4):
+    now = time.mktime((2026, 12, 18, 17, 47, 24, 0, 0, -1))
+    fields = h4.proc_loadavg(now, 4321).split()
+    assert [float(f) for f in fields[:3]] == list(h4.load_averages(now))
+    assert fields[4] == "4321" and fields[3].startswith("1/")
