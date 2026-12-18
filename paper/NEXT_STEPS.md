@@ -1,6 +1,8 @@
 # Next steps for the paper
 
-The draft is `paper.md`. Cells marked TBD need the runs below. Every run is free: a Colab or
+The draft is `paper.tex` (ACM `acmart` sigconf, references in `refs.bib`; `paper.pdf` is the
+built copy). Build it with `latexmk -pdf paper` or on Overleaf. `paper.md` is the same text in
+Markdown; edit `paper.tex` from now on. Cells marked TBD need the runs below. Every run is free: a Colab or
 Kaggle T4 for the model, and this laptop only for the VM runs.
 
 ## 1. Fill the TBD cells
@@ -60,12 +62,13 @@ Finished audits are skipped after a disconnect.
 
 ## 2. Before submitting
 
-- Verify every reference in `paper.md` and add recent work on LLM-based honeypot detection.
+- Verify every reference in `refs.bib` and add recent work on LLM-based honeypot detection.
 - Recompute the Wilson intervals for the new cells, and state the realism gap for H4 against
   vm-deb12 (same arm, same models).
 - Report the Cowrie tells (Twisted cipher list, `getconf PAGESIZE`, "Exec format error",
   globbing, `who -b`, load average) to the Cowrie maintainers at least 4 weeks before posting.
-- Convert to the venue template (ACM `acmart` sigconf or IEEE two-column), 6-8 pages.
+- For blind review, use `\documentclass[sigconf,review,anonymous]{acmart}`. The draft is 4 pages;
+  most venues allow 6-8.
 - arXiv: category cs.CR. A first submission needs an endorsement from an existing cs.CR author.
 - Venues to check (deadlines change every year): ACM AISec, USENIX WOOT, DIMVA, ACSAC posters.
 

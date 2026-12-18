@@ -2,7 +2,7 @@
 
 **Ahmad Anshab**
 
-*Draft, 19 December 2026. Cells marked TBD are filled by the runs listed in `NEXT_STEPS.md`.*
+*Draft, 19 December 2026. The LaTeX version, `paper.tex`, is the main copy from now on. Cells marked TBD are filled by the runs listed in `NEXT_STEPS.md`.*
 
 ## Abstract
 

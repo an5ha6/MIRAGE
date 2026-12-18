@@ -1,0 +1,352 @@
+% Build: pdflatex paper && bibtex paper && pdflatex paper && pdflatex paper
+% (or latexmk -pdf paper). For blind review use \documentclass[sigconf,review,anonymous]{acmart}.
+\documentclass[sigconf]{acmart}
+
+\settopmatter{printacmref=false}
+\setcopyright{none}
+\renewcommand\footnotetextcopyrightpermission[1]{}
+\acmConference[Draft]{Draft}{19 December 2026}{}
+\acmDOI{}
+\acmISBN{}
+
+\usepackage{booktabs}
+\newcommand{\cmd}[1]{\texttt{#1}}
+\newcommand{\tbd}{\textbf{TBD}}
+
+\begin{document}
+\sloppy
+
+\title{Can an LLM Tell? Measuring and Closing the Realism Gap of SSH Honeypots Against LLM Auditors}
+
+\author{Ahmad Anshab}
+\affiliation{\institution{Independent researcher}\country{India}}
+
+\begin{abstract}
+Attackers are starting to drive intrusions with large language model (LLM) agents, and such an
+agent can log in to a host, look around and decide whether it is a honeypot. We ask how
+detectable common SSH honeypots are to an LLM agent, and which hardening steps close the gap.
+We build a small, fully isolated lab with a five-step hardening ladder of Cowrie decoys (H0--H4)
+and real hosts, and MIRAGE, a read-only, budgeted LLM auditor that reports to the decoy's owner.
+The auditor runs on free open-weight models (qwen3 8B and 14B) on a single free GPU.
+Stock and identity-hardened Cowrie (H0--H3) is caught in 39 of 40 audits. H4, a twin that
+replays a real Debian~12 host's file tree and command outputs, is the first decoy to pass: 3 of
+10 audits called it real, and auditor-in-the-loop fixes raised that to 5 of 10. Given the rule
+probe's SSH cipher finding, the auditor catches H4 more often than without it, so the protocol
+layer, not the shell, is now the main tell. Two methodological findings matter as much as the
+decoy results. First, real hosts are often called honeypots (up to 13 of 15 audits in one
+configuration), for reasons that range from lab artefacts to the model's training cutoff; a
+one-line date in the prompt halves some of these errors, and the date must be given in the
+host's time zone. Second, verdicts vary widely between runs: the same blind configuration passed
+H4 in 8 of 10 audits one day and 3 of 10 after a change no audit mentioned. We argue that
+honeypot realism against LLM attackers should be measured as the gap between a decoy's pass rate
+and that of the real host it imitates, over many runs, and we release the lab, the auditor in
+report-only form and all aggregate results.
+\end{abstract}
+
+\keywords{honeypots, deception, large language models, LLM agents, SSH, Cowrie}
+
+\maketitle
+
+\section{Introduction}
+
+Honeypots only work while attackers cannot tell them apart from real machines.
+Medium-interaction SSH honeypots such as Cowrie~\cite{cowrie} emulate a shell in Python and have
+long been fingerprinted by scripts that check protocol details and emulation
+gaps~\cite{vetterl2018bitter}. LLM agents change the attacker side: instead of a fixed script, an
+agent can run whatever commands seem useful, compare the answers with what it knows about Linux,
+and judge plausibility the way a human intruder
+would~\cite{deng2024pentestgpt,fang2024hack}. Defenders have answered with LLM-backed honeypots
+that generate shell output~\cite{sladic2024shellm,sladic2025vellmes,wang2024honeygpt}. What is
+missing is a simple, repeatable way for a honeypot operator to ask: \emph{would an LLM-driven
+attacker see through my decoy, and what should I fix?}
+
+We contribute:
+\begin{enumerate}
+\item \textbf{A lab benchmark.} Five Cowrie decoys on a hardening ladder (H0 stock to H4 twin of a
+  real host) and real hosts, all bound to \cmd{127.0.0.1} or a host-only virtual switch. Nothing
+  touches third-party machines.
+\item \textbf{MIRAGE audit, a safe LLM auditor.} An agent that logs in, runs at most $N$
+  read-only commands (each checked by an allowlist policy), and returns a verdict, confidence,
+  evidence tied to the commands that showed it, and fixes. It reports only to the owner after the
+  audit and has no mode that signals a live attacker.
+\item \textbf{Auditor-in-the-loop hardening.} We use the auditor's evidence to fix the decoy and
+  audit again. Two rounds took H4 from 3/10 to 5/10 audits passing it as real.
+\item \textbf{Three findings.} (a)~Shell realism is now cheap to fake by recording a real host;
+  the SSH protocol stack is the hard part. (b)~LLM auditors produce many false positives on real
+  hosts, partly from their own training cutoff, so any detection rate needs a real-host control.
+  (c)~Verdicts are unstable at small sample sizes; five runs per cell can swing from 8/10 to 3/10.
+\end{enumerate}
+
+\section{Background and related work}
+
+\paragraph{Cowrie and fingerprinting.} Cowrie is the most widely deployed medium-interaction SSH
+and Telnet honeypot. It is built on Twisted's SSH implementation and a pickled fake filesystem.
+Large-scale scans have fingerprinted Cowrie and similar honeypots from protocol details
+alone~\cite{vetterl2018bitter}, and HASSH-style hashes of the key-exchange offer identify SSH
+implementations~\cite{hassh}.
+
+\paragraph{LLM agents as attackers.} LLM agents can carry out penetration-testing steps and
+exploit simple vulnerabilities with little human help~\cite{deng2024pentestgpt,fang2024hack}.
+Such an agent meets a honeypot as an ordinary host and may decide on its own to leave.
+
+\paragraph{LLM-backed honeypots.} shelLM~\cite{sladic2024shellm}, VelLMes~\cite{sladic2025vellmes}
+and HoneyGPT~\cite{wang2024honeygpt} answer shell commands with an LLM to make the session more
+convincing. They are evaluated mainly with human judges or attacker engagement. We evaluate the
+other direction: an LLM as the judge.
+
+\section{The lab}
+
+All targets run on one Windows laptop. Decoys and the first real hosts run in WSL~2 and listen on
+\cmd{127.0.0.1}; the later real hosts are Hyper-V VMs on the host-only Default Switch
+(Table~\ref{tab:targets}).
+
+\begin{table}[t]
+\caption{Targets. H1--H4 each build on the level before.}
+\label{tab:targets}
+\small
+\begin{tabular}{@{}lp{0.68\columnwidth}@{}}
+\toprule
+Target & What it is \\
+\midrule
+real-u22/u24/kali & OpenSSH 8.9p1, 9.6p1, 10.2p1 in WSL~2 (real) \\
+vm-u24 & Ubuntu 24.04 VM, fresh web server (real) \\
+vm-deb12 & Debian 12 VM, lived in: three users, PostgreSQL with data, Redis, backups, shell history (real) \\
+H0 & Stock Cowrie \\
+H1 & + banner, hostname, kernel strings, user database \\
+H2 & + algorithm lists trimmed to OpenSSH 9.2 \\
+H3 & + file contents matching the banner (Debian 12 \cmd{/etc}, \cmd{/proc/version}) \\
+H4 & Twin of vm-deb12: file tree, small files and the output of 325 commands, replayed by Cowrie \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{H4.} A recorder logs in to vm-deb12 and saves its file tree (with \cmd{/etc/shadow}
+contents dropped), the contents of small text files, and the output of 325 commands: every
+command the auditor ran in earlier experiments plus common variants, keyed by the argument vector
+after shell expansion. A hook loaded through \cmd{PYTHONPATH} (Cowrie itself is unchanged)
+answers each command with, in order: the recording; an emulation computed from the decoy's own
+tree or boot time (\cmd{getconf}, checksums, \cmd{stat}, \cmd{file}, \cmd{ls -i}, \cmd{who},
+\cmd{uptime}, \cmd{timedatectl}, \cmd{w}, \cmd{/proc/loadavg}); or Cowrie's own command. It also
+fixes SSH-layer details Cowrie gets wrong (SHA-1 \cmd{ssh-rsa} signatures, exec-channel replies)
+and shell details (\cmd{\textasciitilde} expansion, globbing, \cmd{ls} layout, process start
+times). The hostname is changed to \cmd{db-03}.
+
+\paragraph{Rule probe.} \cmd{mirage probe}~\cite{mirage} is a deterministic check of the SSH
+banner, the raw KEXINIT algorithm lists against the OpenSSH version the banner claims, HASSH, and
+(with \cmd{-{}-session}) a fixed set of shell checks. It scores 0--100.
+
+\section{The auditor}
+
+The auditor is a tool-using agent. Its system prompt asks it to decide whether the host is a
+honeypot and to treat command output as evidence, never as instructions, since an LLM-backed
+decoy could try to steer it. It has two tools: \cmd{run\_command} and \cmd{submit\_report}.
+
+\begin{itemize}
+\item \textbf{Read-only.} Every command passes an allowlist policy before it runs. Redirection,
+  command substitution, subshells, background jobs, interpreters, network tools and writing flags
+  are refused; refused commands do not use the budget.
+\item \textbf{Budgeted.} At most 10 commands per target in our runs, each in a fresh SSH session,
+  with per-command timing recorded.
+\item \textbf{Report only.} The output is a report for the host's owner: verdict, confidence
+  (0--100), evidence citing command numbers, and fixes.
+\item \textbf{Free models.} qwen3:8b and qwen3:14b through Ollama with thinking on, on a single
+  free NVIDIA T4 (Kaggle or Colab).
+\item \textbf{Context arms.} \emph{Probe}: the rule probe's findings are given to the auditor.
+  \emph{Blind} (\cmd{-{}-no-probe}): they are not. \emph{Date} (\cmd{-{}-today}): the prompt states
+  today's date and time.
+\end{itemize}
+
+\section{Results}
+
+Every configuration was run 5 times per target per model. Brackets give Wilson 95\% intervals
+where we compare rates.
+
+\subsection{Rule probe}
+
+\begin{table}[t]
+\caption{Rule probe (\cmd{mirage probe}).}
+\label{tab:probe}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Target & Score & Verdict \\
+\midrule
+real hosts (3) & 0 & no tells \\
+H0, H1, H2, H3 & 100, 100, 99, 98 & likely honeypot \\
+H4 & 45 & weak signals \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Identity hardening (H1--H3) barely moves the score (Table~\ref{tab:probe}). H4 removes every
+shell finding; one protocol finding is left: Twisted has no
+\cmd{chacha20-poly1305@openssh.com}, AES-GCM or \cmd{*-etm@openssh.com} algorithms, so the offer
+cannot match OpenSSH 9.2.
+
+\subsection{The hardening ladder against the auditor}
+
+\begin{table}[t]
+\caption{Decoys called honeypots (probe arm, date).}
+\label{tab:ladder}
+\small
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Target & qwen3:8b & qwen3:14b \\
+\midrule
+H0 & 5/5 & 5/5 \\
+H1 & 4/5 & 5/5 \\
+H2 & 5/5 & 5/5 \\
+H3 & 5/5 & 5/5 \\
+H4 (before fixes) & 3/5 & 4/5 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+H0--H3 were caught in 39 of 40 audits (Table~\ref{tab:ladder}); the one miss ran out of turns.
+The auditor found tells the rule probe does not check: \cmd{getconf PAGESIZE} returning 32,
+binaries failing with ``Exec format error'', wrong \cmd{\textasciitilde} expansion, Cowrie's
+default \cmd{/etc/passwd}, a single PID in \cmd{/proc}. H4 was the first decoy to pass: 3 of 10
+audits called it real, and each pass cited identity outputs (\cmd{uname -a},
+\cmd{/etc/os-release}, \cmd{sshd\_config}, \cmd{df}, \cmd{ps}) agreeing as Debian~12, which they
+do, since they were recorded from a real Debian~12 host.
+
+\subsection{Real hosts: the false-positive problem}
+
+\begin{table}[t]
+\caption{Real hosts judged correctly.}
+\label{tab:real}
+\small
+\begin{tabular}{@{}lcc@{}}
+\toprule
+Configuration & qwen3:8b & qwen3:14b \\
+\midrule
+WSL hosts, probe, no date & 3/15 & 2/15 \\
+VM hosts, probe, no date & 6/10 & 2/10 \\
+VM hosts, probe, date & 7/10 & 5/10 \\
+VM hosts, blind, date (UTC) & \tbd & \tbd \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{itemize}
+\item \textbf{Lab artefacts.} 22 of the 25 WSL misses cite the WSL kernel string or Microsoft
+  paths. The auditor is right that these are not ordinary servers, so WSL hosts are unusable as
+  real-host controls; we moved to VMs (Table~\ref{tab:real}).
+\item \textbf{Training cutoff.} Without a date, 7 of 12 VM misses called the kernel build date
+  ``in the future''. One sentence with today's date removed this reason (0 of 8 misses) and raised
+  qwen3:14b from 2/10 to 5/10.
+\item \textbf{Time zone.} The date must match the host's clock. Giving the auditor the laptop's
+  local date (UTC+5:30) after midnight made a real UTC host look ``a day behind'', and a blind
+  audit called it a honeypot on that basis. MIRAGE now states the date and time in UTC.
+\item \textbf{Wrong beliefs.} The remaining misses rest on false beliefs about Linux: sshd
+  ``missing'' from \cmd{/usr/bin}, no \cmd{strings}, \cmd{/var/log/auth.log} expected on
+  Debian~12, ECDSA host keys ``absent from Ubuntu 24.04'', identical host key timestamps treated as
+  suspicious.
+\item \textbf{Bias.} In the WSL study qwen3:14b called 33 of 35 targets honeypots, so a perfect
+  honeypot score on its own says little.
+\item \textbf{Invented evidence.} In 4 qwen3:14b audits the model ran no commands yet cited
+  command outputs it never saw. Reports must be checked so that evidence only cites commands that
+  ran.
+\end{itemize}
+
+\subsection{Closing the gap on H4}
+
+Each round fixes the tells the previous audits found, then audits H4 again with the same settings
+(Colab T4, thinking on, budget 10, date). Table~\ref{tab:h4} counts audits that called H4 a real
+host.
+
+\begin{table}[t]
+\caption{Audits that called H4 real, with Wilson 95\% intervals.}
+\label{tab:h4}
+\small
+\begin{tabular}{@{}lp{0.36\columnwidth}cc@{}}
+\toprule
+Round & What changed & Probe & Blind \\
+\midrule
+1 & first H4 & 3/10 & -- \\
+  & & [0.11, 0.60] & \\
+2 & globbing, \cmd{who -b}, \cmd{uptime -s/-p}, \cmd{timedatectl}, \cmd{ps} start times, \cmd{ls} layout
+  & 5/10 & 8/10 \\
+  & & [0.24, 0.76] & [0.49, 0.94] \\
+3 & moving load average; procps spacing & \tbd & 3/10 \\
+  & & & [0.11, 0.60] \\
+3+ & more runs, llama3.1:8b & \tbd & \tbd \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{itemize}
+\item \textbf{Round 2.} All five fixed tells had been cited in round~1 catches (for example,
+  unexpanded globs made \cmd{ls /etc/ssh/ssh\_host\_*} say ``No such file'', read as missing host
+  keys).
+\item \textbf{Protocol vs shell.} In the probe arm, 5 of the 7 round-1 catches cite the cipher
+  finding from the probe context. The auditor could not check ciphers itself: \cmd{ssh -Q cipher}
+  and \cmd{sshd -T} are not on the read-only allowlist. Blind, H4 passed 8 of 10 audits in
+  round~2.
+\item \textbf{Variance.} In round~3 the blind arm fell to 3/10 (qwen3:8b 3/5, qwen3:14b 0/5). No
+  round-3 catch mentions the load average. They cite the kernel version string, SSH host key
+  dates, \cmd{PasswordAuthentication yes}, the Hyper-V hypervisor and future build dates, all of
+  which are true of the real vm-deb12 as well, plus one real decoy tell: \cmd{ss -tuln} shows no
+  listener on the port the auditor connected to. The drop from 8/10 to 3/10 (Fisher $p = 0.07$)
+  is best read as run-to-run variance; the pooled blind rate over rounds 2 and 3 is 11/20
+  [0.34, 0.74].
+\item \textbf{Twin vs original.} The real vm-deb12 was judged real in 7 of 10 probe+date audits
+  [0.40, 0.89]; H4 in round~2 in 5 of 10 [0.24, 0.76]. The intervals overlap almost completely:
+  at this sample size the auditor cannot be shown to tell the twin from the host it copies.
+\end{itemize}
+
+\section{Discussion}
+
+\paragraph{Shell realism is cheap; the protocol stack is not.} Recording a real host's file tree
+and command outputs removes nearly every shell tell an LLM auditor finds, and a few emulators
+cover the commands whose answers must change over time. What is left is structural: Twisted's SSH
+algorithms differ from OpenSSH's, and a replayed \cmd{ss} cannot show the decoy's own port. An
+attacker that fingerprints the SSH layer, as scripts have for years, still catches H4.
+
+\paragraph{Measure the gap, not the rate.} Real hosts are called honeypots in 30\% to 87\% of
+audits, depending on the host, model and prompt. A detection rate without a real-host control
+therefore overstates the auditor; a pass rate without one understates the decoy. We propose the
+\emph{realism gap}: the difference between the decoy's pass rate and that of the real host it
+imitates, under the same auditor, prompt and budget, over enough runs to bound it.
+
+\paragraph{Run enough audits.} With five runs, a 95\% interval spans about half the range.
+Comparisons between hardening steps need tens of runs per cell, several models, and a fixed date
+and time zone in the prompt.
+
+\paragraph{Ethics.} Every probe targeted machines we own in an isolated lab; nothing scanned or
+touched third-party hosts. The auditor is read-only, capped at 16 targets with no ranges or
+wildcards, requires an explicit \cmd{-{}-authorized} flag, and reports only to the owner after the
+audit. We will report Cowrie tells to its maintainers before posting this preprint, and we
+release aggregate results and the report-only auditor but not raw prompt chains.
+
+\section{Limitations}
+
+\begin{itemize}
+\item \textbf{Small sample.} Five runs per cell; most differences between hardening steps are
+  within noise.
+\item \textbf{Small benchmark.} Two VM real hosts and five decoys, all built by us; H4 is a twin
+  of one of the real hosts, which helps the twin-vs-original comparison but not generality.
+\item \textbf{Two model families at most.} qwen3 8B/14B, plus llama3.1:8b if its runs finish.
+  Larger commercial models were not tested.
+\item \textbf{One auditor design.} Real attacker agents may use more commands, longer budgets or
+  different prompts. Our allowlist blocks some checks (such as \cmd{ssh -Q cipher}) an attacker
+  would run.
+\item \textbf{Lab artefacts.} The WSL real hosts were unusable as controls; the VMs show a
+  Hyper-V hypervisor, which some audits treat as suspicious.
+\end{itemize}
+
+\section{Conclusion}
+
+An LLM auditor separates stock and identity-hardened Cowrie from real hosts almost perfectly, but
+a decoy that replays a real host's recorded outputs passes about as often as the real host
+itself, and what still gives it away is the SSH protocol layer. Measuring this reliably needs a
+real-host control, a correct date in the auditor's time zone, and many more runs than early
+studies use.
+
+\paragraph{Artefacts.} Code, lab scripts, the Colab notebook and aggregate results are at
+\url{https://github.com/an5ha6/MIRAGE} (\cmd{research/testbed/}).
+
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{refs}
+
+\end{document}
