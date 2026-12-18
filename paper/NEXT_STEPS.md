@@ -9,29 +9,8 @@ Kaggle T4 for the model, and this laptop only for the VM runs.
 
 ### Round 3 on H4
 
-Status on 2026-12-19: the kernel was still running when the session ended. It stops by itself
-within Kaggle's 12-hour limit and keeps its output, so fetch it whenever you are back.
- (probe arm, more blind runs, llama3.1:8b)
-
-Kaggle kernel `an5ha6/mirage-h4-more` runs all of these in one go (private dataset
-`an5ha6/mirage-h4-twin` holds the H4 recording):
-
-- `llama3.1:8b` blind and probe, runs 1-10 (no `--think`: the model has no thinking mode)
-- `qwen3:8b` and `qwen3:14b`: blind runs 6-10, probe runs 1-10
-
-When it has finished, fetch its output and count verdicts:
-
-```powershell
-kaggle kernels output an5ha6/mirage-h4-more -p results\kaggle-h4-more
-```
-
-The results are under `h4-load-noprobe/<model>/` and `h4-load-probe/<model>/`, one
-`cowrie-h4-runN.json` per audit; `reports[0].label` is the verdict. Blind runs 1-5 for qwen3 are
-in Google Drive at `MyDrive/mirage/results/h4-load-noprobe/` (qwen3:8b 3/5 real, qwen3:14b 0/5).
-
-To rerun on Colab instead: open `research/testbed/colab/audit_colab.ipynb`, set
-`RUN_NAME`, `MODELS`, `RUNS` and `EXTRA_ARGS` (`["--no-probe"]` for blind) in cell 1, and Run all.
-Finished audits are skipped after a disconnect.
+Done on 2026-12-19: the Kaggle kernel `an5ha6/mirage-h4-more` finished, and its results are in
+`research/testbed/results/kaggle-h4-more/` (git-ignored) and in the paper's Table 5.
 
 ### VM real hosts, blind, date in UTC
 

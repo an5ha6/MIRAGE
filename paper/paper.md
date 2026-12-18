@@ -202,8 +202,10 @@ Each round fixes the tells the previous audits found, then audits H4 again with 
 |---|---|---|---|
 | 1 | first H4 | 3/10 [0.11, 0.60] | - |
 | 2 | globbing, `who -b`, `uptime -s/-p`, `timedatectl`, `ps` start times, `ls` layout | 5/10 [0.24, 0.76] | 8/10 [0.49, 0.94] |
-| 3 | moving load average in `uptime`, `w`, `/proc/loadavg`; procps spacing | TBD | 3/10 [0.11, 0.60] |
-| 3, more runs and llama3.1:8b | same | TBD | TBD |
+| 3 | moving load average in `uptime`, `w`, `/proc/loadavg`; procps spacing | 5/20 [0.11, 0.47] | 12/20 [0.39, 0.78] |
+| 3, llama3.1:8b | same | 3/10 [0.11, 0.60] | 6/10 [0.31, 0.83] (3 without a verdict) |
+
+Round 3 over all three models: 8 of 30 passes with the probe context, 18 of 30 blind (Fisher p = 0.018); 14 of the 21 probe-arm catches cite the protocol layer. qwen3:14b blind was 0/5 on Colab and 5/5 on Kaggle with the same Ollama version and settings (p = 0.008); the LaTeX version, `paper.tex`, has the full text.
 
 - **Round 2.** All five fixed tells had been cited in round 1 catches (for example, unexpanded
   globs made `ls /etc/ssh/ssh_host_*` say "No such file", read as missing host keys).
