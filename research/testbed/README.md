@@ -357,6 +357,10 @@ audit ends; after a disconnect, running all again skips finished audits. One aud
   recorder's own session processes show the visitor's login time.
 - `ls` prints one name per line into a pipe or an exec channel, and on a terminal lays out
   columns down then across as coreutils does (Cowrie ran them across).
+- After round 2: plain `uptime`, `w` and `cat /proc/loadavg` show a load that moves (a slow daily
+  wave, a busier stretch each hour and a short wobble, about 0.05-0.4 on two cores) instead of
+  Cowrie's fixed `0.00, 0.00, 0.00`. `uptime` also uses procps spacing (` 17:47:24 up 6 days,`);
+  Cowrie printed `17:47:24  up`. Not yet audited.
 - `mirage probe --session` still scores H4 45 (WEAK SIGNALS); these tells are behavioural and
   only an interactive auditor meets them.
 

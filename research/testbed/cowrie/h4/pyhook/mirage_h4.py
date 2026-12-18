@@ -33,7 +33,7 @@ from cowrie.shell.command import HoneyPotCommand
 
 PATH_DIRS = ("/usr/bin", "/bin", "/usr/sbin", "/sbin")
 SUMS = {"md5sum": "md5", "sha1sum": "sha1", "sha256sum": "sha256", "sha512sum": "sha512"}
-EMULATED = set(SUMS) | {"getconf", "stat", "file", "who", "uptime", "timedatectl"}
+EMULATED = set(SUMS) | {"getconf", "stat", "file", "who", "uptime", "timedatectl", "w", "cat"}
 # Programs whose arguments are patterns, not paths: bash would expand an unquoted glob,
 # but these are almost always given quoted ones, and Cowrie has lost the quotes.
 PATTERN_PROGS = {"find", "grep", "egrep", "fgrep", "awk", "sed", "locate", "expr", "test", "["}
@@ -195,6 +195,41 @@ def uptime_pretty(seconds: float) -> str:
     return "up " + (", ".join(words) if words else "0 minutes")
 
 
+def load_averages(now: float) -> tuple[float, float, float]:
+    """1, 5 and 15 minute load of a quiet two-core database host at ``now``.
+
+    Cowrie prints 0.00 for all three, which an auditor reads as a machine that runs nothing.
+    A slow daily wave, a busier stretch each hour and a short-term wobble give values that
+    change between calls, stay a little apart from each other and never sit at zero.
+    """
+    import math
+
+    day = 0.14 + 0.06 * math.sin(2 * math.pi * now / 86400)
+    hourly = 0.12 * max(0.0, math.sin(2 * math.pi * now / 3600)) ** 4
+    wobble = 0.05 * math.sin(now / 47.0) + 0.03 * math.sin(now / 13.0 + 1.3)
+    l15 = day + hourly * 0.4
+    l5 = day + hourly * 0.8 + wobble * 0.4
+    l1 = day + hourly + wobble
+    return tuple(round(max(v, 0.01), 2) for v in (l1, l5, l15))
+
+
+def uptime_line(now: float, up: float, users: int = 1) -> str:
+    """procps-ng 4.0 ``uptime`` (the first line of ``w``), in local time."""
+    minutes = int(up // 60)
+    days, hours, mins = minutes // 1440, minutes // 60 % 24, minutes % 60
+    out = time.strftime(" %H:%M:%S up ", time.localtime(now))
+    if days:
+        out += f"{days} day{'' if days == 1 else 's'}, "
+    out += f"{hours:2d}:{mins:02d}, " if hours else f"{mins} min, "
+    l1, l5, l15 = load_averages(now)
+    return out + f"{users:2d} user{'' if users == 1 else 's'},  load average: {l1:.2f}, {l5:.2f}, {l15:.2f}"
+
+
+def proc_loadavg(now: float, last_pid: int) -> str:
+    l1, l5, l15 = load_averages(now)
+    return f"{l1:.2f} {l5:.2f} {l15:.2f} 1/{118 + int(now) % 7} {last_pid}\n"
+
+
 def make_commands(replay: dict, original: dict) -> dict:
     """Command classes for every replayed or emulated program, keyed as Cowrie keys them."""
     getconf_table = _getconf_table(replay)
@@ -349,7 +384,34 @@ class _Twin(HoneyPotCommand):
         if any(a in ("-p", "--pretty") for a in args):
             self.write(uptime_pretty(time.time() - self._boot()) + "\n")
             return 0
-        return None
+        if args:
+            return None
+        self.write(uptime_line(time.time(), self.protocol.uptime()) + "\n")
+        return 0
+
+    def emulate_w(self, args: list[str]) -> int | None:
+        """procps-ng ``w`` with this session as the only user."""
+        flags = "".join(a[1:] for a in args if a.startswith("-") and not a.startswith("--"))
+        if set(flags) - {"h", "i", "f"} or any(not a.startswith("-") for a in args):
+            return None
+        now = time.time()
+        if "h" not in flags:
+            self.write(uptime_line(now, self.protocol.uptime()) + "\n")
+            self.write("USER     TTY      FROM             LOGIN@   IDLE   JCPU   PCPU WHAT\n")
+        login = time.strftime("%H:%M", time.localtime(getattr(self.protocol, "logintime", now)))
+        host = str(getattr(self.protocol, "clientIP", "") or "-")
+        name = getattr(getattr(self.protocol, "user", None), "username", None) or "root"
+        name = name.decode() if isinstance(name, bytes) else name
+        self.write(f"{name:<8} pts/0    {host:<16} {login}    "
+                   "0.00s  0.02s  0.00s w\n")
+        return 0
+
+    def emulate_cat(self, args: list[str]) -> int | None:
+        """/proc/loadavg, which the recording lacks; any other cat is Cowrie's."""
+        if args != ["/proc/loadavg"]:
+            return None
+        self.write(proc_loadavg(time.time(), 4000 + int(time.time() - self._boot()) // 90))
+        return 0
 
     def emulate_timedatectl(self, args: list[str]) -> int | None:
         if args and args != ["status"]:
