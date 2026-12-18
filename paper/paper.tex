@@ -88,11 +88,20 @@ implementations~\cite{hassh}.
 \paragraph{LLM agents as attackers.} LLM agents can carry out penetration-testing steps and
 exploit simple vulnerabilities with little human help~\cite{deng2024pentestgpt,fang2024hack}.
 Such an agent meets a honeypot as an ordinary host and may decide on its own to leave.
+Reworr and Volkov run an SSH honeypot that uses prompt injection and timing to spot LLM agents
+among real attackers~\cite{reworr2024agenthoneypot}.
 
 \paragraph{LLM-backed honeypots.} shelLM~\cite{sladic2024shellm}, VelLMes~\cite{sladic2025vellmes}
 and HoneyGPT~\cite{wang2024honeygpt} answer shell commands with an LLM to make the session more
-convincing. They are evaluated mainly with human judges or attacker engagement. We evaluate the
-other direction: an LLM as the judge.
+convincing. They are evaluated mainly with human judges or attacker engagement. A recent
+systematization argues that LLM-simulated honeypots have limits that a capable adversary will
+notice~\cite{bridges2025sok}.
+
+\paragraph{LLM agents that look for honeypots.} Closest to our work, Rouxii adds counter-deception
+to an AI penetration tester and finds that how well reasoning models spot honeypots depends
+strongly on what the attacker is told~\cite{cordeiro2026rouxii}. That work studies the attacker
+side. We take the defender's side: an LLM as the judge of a decoy, with a real-host control, a
+hardening ladder, and a loop that turns the judge's evidence into fixes.
 
 \section{The lab}
 

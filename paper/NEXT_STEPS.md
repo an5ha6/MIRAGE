@@ -62,7 +62,8 @@ Finished audits are skipped after a disconnect.
 
 ## 2. Before submitting
 
-- Verify every reference in `refs.bib` and add recent work on LLM-based honeypot detection.
+- References were checked on 19 December 2026. Before submitting, search again for newer work on
+  LLM agents and honeypots, and read Rouxii (arXiv:2609.26555) in full: it is the closest paper.
 - Recompute the Wilson intervals for the new cells, and state the realism gap for H4 against
   vm-deb12 (same arm, same models).
 - Report the Cowrie tells (Twisted cipher list, `getconf PAGESIZE`, "Exec format error",
