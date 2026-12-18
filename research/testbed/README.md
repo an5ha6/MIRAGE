@@ -405,6 +405,20 @@ The load-average fix, audited blind (`h4-load-noprobe`). Cells count audits that
   rounds 2 and 3, H4 passed 11 of 20 blind audits (Wilson 95% interval 0.34-0.74).
 - More runs, the probe arm and `llama3.1:8b` are in progress; see `paper/NEXT_STEPS.md`.
 
+### VM real hosts, blind, date in UTC (2026-12-19, partial)
+
+`audit-20261219-013147`: blind (`-Blind`), date in UTC (`-Today`), qwen3:8b served from Colab
+through a tunnel. Colab disconnected after 11 audits, so the rest are still to run.
+
+| Target | `qwen3:8b` correct |
+|---|---|
+| vm-u24 (fresh) | 6/10 |
+| vm-deb12 (lived-in) | 1/1 |
+
+An earlier attempt the same night gave the auditor the local date (UTC+5:30, after midnight)
+while the VM ran on UTC, and audits called the host "a day behind". Those runs were discarded and
+`--today` now gives the date and time in UTC.
+
 ## Known limits
 
 - The WSL real hosts' kernel string says `microsoft-standard-WSL2`, and both models use it as
