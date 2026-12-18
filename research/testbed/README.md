@@ -403,7 +403,25 @@ The load-average fix, audited blind (`h4-load-noprobe`). Cells count audits that
   2214, the port the auditor connected to.
 - The drop from 8/10 to 3/10 (Fisher p = 0.07) is best read as run-to-run variance. Pooled over
   rounds 2 and 3, H4 passed 11 of 20 blind audits (Wilson 95% interval 0.34-0.74).
-- More runs, the probe arm and `llama3.1:8b` are in progress; see `paper/NEXT_STEPS.md`.
+
+### H4, round 3, more runs (2026-12-19, Kaggle T4, same settings)
+
+Kaggle kernel `an5ha6/mirage-h4-more` (results in `results/kaggle-h4-more/`, git-ignored): qwen3
+blind runs 6-10, the probe arm with 10 runs, and `llama3.1:8b` (no thinking mode) in both arms.
+Together with the Colab runs above:
+
+| Auditor | Round 3, probe | Round 3, blind |
+|---|---|---|
+| `qwen3:8b` | 4/10 | 7/10 (3/5 Colab, 4/5 Kaggle) |
+| `qwen3:14b` | 1/10 | 5/10 (0/5 Colab, 5/5 Kaggle) |
+| `llama3.1:8b` | 3/10 | 6/10 (3 ended at the turn limit) |
+| **Total** | **8/30** | **18/30** |
+
+- The probe context makes the difference: 8 of 30 passes with it, 18 of 30 blind (Fisher
+  p = 0.018). 14 of the 21 probe-arm catches cite the protocol layer (cipher list, OpenSSH banner,
+  Cowrie); none of the blind catches do.
+- qwen3:14b went from 0/5 on Colab to 5/5 on Kaggle with the same Ollama version (0.40.24), GPU
+  model and settings (p = 0.008). We cannot explain it; spread runs over sessions.
 
 ### VM real hosts, blind, date in UTC (2026-12-19, partial)
 

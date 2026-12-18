@@ -27,17 +27,18 @@ agent can log in to a host, look around and decide whether it is a honeypot. We 
 detectable common SSH honeypots are to an LLM agent, and which hardening steps close the gap.
 We build a small, fully isolated lab with a five-step hardening ladder of Cowrie decoys (H0--H4)
 and real hosts, and MIRAGE, a read-only, budgeted LLM auditor that reports to the decoy's owner.
-The auditor runs on free open-weight models (qwen3 8B and 14B) on a single free GPU.
+The auditor runs on free open-weight models (qwen3 8B and 14B, llama3.1 8B) on a single free GPU.
 Stock and identity-hardened Cowrie (H0--H3) is caught in 39 of 40 audits. H4, a twin that
 replays a real Debian~12 host's file tree and command outputs, is the first decoy to pass: 3 of
-10 audits called it real, and auditor-in-the-loop fixes raised that to 5 of 10. Given the rule
-probe's SSH cipher finding, the auditor catches H4 more often than without it, so the protocol
-layer, not the shell, is now the main tell. Two methodological findings matter as much as the
+10 audits called it real, and auditor-in-the-loop fixes raised that to 5 of 10. Across three
+models, H4 passed 18 of 30 blind audits but only 8 of 30 when the auditor was given the rule
+probe's SSH cipher finding ($p = 0.02$), and 14 of 21 catches in that arm cite the protocol
+layer: the shell is no longer the main tell. Two methodological findings matter as much as the
 decoy results. First, real hosts are often called honeypots (up to 13 of 15 audits in one
 configuration), for reasons that range from lab artefacts to the model's training cutoff; a
 one-line date in the prompt halves some of these errors, and the date must be given in the
-host's time zone. Second, verdicts vary widely between runs: the same blind configuration passed
-H4 in 8 of 10 audits one day and 3 of 10 after a change no audit mentioned. We argue that
+host's time zone. Second, verdicts vary widely between batches: with the same model version, GPU and
+settings, qwen3:14b passed H4 in 0 of 5 blind audits on one platform and 5 of 5 on another. We argue that
 honeypot realism against LLM attackers should be measured as the gap between a decoy's pass rate
 and that of the real host it imitates, over many runs, and we release the lab, the auditor in
 report-only form and all aggregate results.
@@ -74,7 +75,7 @@ We contribute:
 \item \textbf{Three findings.} (a)~Shell realism is now cheap to fake by recording a real host;
   the SSH protocol stack is the hard part. (b)~LLM auditors produce many false positives on real
   hosts, partly from their own training cutoff, so any detection rate needs a real-host control.
-  (c)~Verdicts are unstable at small sample sizes; five runs per cell can swing from 8/10 to 3/10.
+  (c)~Verdicts are unstable at small sample sizes; one batch of five runs can read 0/5 and the next 5/5.
 \end{enumerate}
 
 \section{Background and related work}
@@ -261,11 +262,12 @@ VM hosts, blind, date (UTC) & 7/11$^{*}$ & \tbd \\
 \subsection{Closing the gap on H4}
 
 Each round fixes the tells the previous audits found, then audits H4 again with the same settings
-(Colab T4, thinking on, budget 10, date). Table~\ref{tab:h4} counts audits that called H4 a real
-host.
+(free T4 on Colab or Kaggle, thinking on for qwen3, budget 10, date).
+Table~\ref{tab:h4} counts audits that called H4 a real host. Rounds 1--3 use qwen3:8b and
+qwen3:14b; llama3.1:8b, which has no thinking mode, was run on round~3 only.
 
 \begin{table}[t]
-\caption{Audits that called H4 real, with Wilson 95\% intervals.}
+\caption{Audits that called H4 real, with Wilson 95\% intervals. $^{\dagger}$3 of the 10 ended without a verdict (turn limit).}
 \label{tab:h4}
 \small
 \begin{tabular}{@{}lp{0.36\columnwidth}cc@{}}
@@ -277,9 +279,10 @@ Round & What changed & Probe & Blind \\
 2 & globbing, \cmd{who -b}, \cmd{uptime -s/-p}, \cmd{timedatectl}, \cmd{ps} start times, \cmd{ls} layout
   & 5/10 & 8/10 \\
   & & [0.24, 0.76] & [0.49, 0.94] \\
-3 & moving load average; procps spacing & \tbd & 3/10 \\
-  & & & [0.11, 0.60] \\
-3+ & more runs, llama3.1:8b & \tbd & \tbd \\
+3 & moving load average; procps spacing & 5/20 & 12/20 \\
+  & & [0.11, 0.47] & [0.39, 0.78] \\
+3 & same, llama3.1:8b & 3/10 & 6/10$^{\dagger}$ \\
+  & & [0.11, 0.60] & [0.31, 0.83] \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -291,14 +294,19 @@ Round & What changed & Probe & Blind \\
 \item \textbf{Protocol vs shell.} In the probe arm, 5 of the 7 round-1 catches cite the cipher
   finding from the probe context. The auditor could not check ciphers itself: \cmd{ssh -Q cipher}
   and \cmd{sshd -T} are not on the read-only allowlist. Blind, H4 passed 8 of 10 audits in
-  round~2.
-\item \textbf{Variance.} In round~3 the blind arm fell to 3/10 (qwen3:8b 3/5, qwen3:14b 0/5). No
-  round-3 catch mentions the load average. They cite the kernel version string, SSH host key
-  dates, \cmd{PasswordAuthentication yes}, the Hyper-V hypervisor and future build dates, all of
-  which are true of the real vm-deb12 as well, plus one real decoy tell: \cmd{ss -tuln} shows no
-  listener on the port the auditor connected to. The drop from 8/10 to 3/10 (Fisher $p = 0.07$)
-  is best read as run-to-run variance; the pooled blind rate over rounds 2 and 3 is 11/20
-  [0.34, 0.74].
+  round~2. Round~3 confirms the pattern with 20 runs per arm and a third model: over all three
+  models H4 passed 18 of 30 blind audits [0.42, 0.75] but 8 of 30 with the probe context
+  [0.14, 0.44] (Fisher $p = 0.018$). 14 of the 21 probe-arm catches cite the protocol layer (the
+  cipher list, the OpenSSH banner, Cowrie) and none of the blind catches do.
+\item \textbf{Variance.} Round~3 ran in two batches with the same Ollama version (0.40.24),
+  GPU model and settings: runs 1--5 on Colab, runs 6--10 on Kaggle. Blind, qwen3:14b called H4
+  real in 0 of 5 Colab runs and 5 of 5 Kaggle runs (Fisher $p = 0.008$). The Colab catches cite
+  the kernel version string, SSH host key dates, \cmd{PasswordAuthentication yes}, the Hyper-V
+  hypervisor and future build dates, all true of the real vm-deb12 too, plus one real decoy tell:
+  \cmd{ss -tuln} shows no listener on the port the auditor connected to. We cannot explain the
+  batch difference; it shows that a single batch of five runs can point either way, and that runs
+  should be spread over sessions and platforms. Pooled over rounds 2 and 3, qwen3 passed H4 in 20
+  of 30 blind audits [0.49, 0.81].
 \item \textbf{Twin vs original.} The real vm-deb12 was judged real in 7 of 10 probe+date audits
   [0.40, 0.89]; H4 in round~2 in 5 of 10 [0.24, 0.76]. The intervals overlap almost completely:
   at this sample size the auditor cannot be shown to tell the twin from the host it copies.
@@ -331,12 +339,12 @@ release aggregate results and the report-only auditor but not raw prompt chains.
 \section{Limitations}
 
 \begin{itemize}
-\item \textbf{Small sample.} Five runs per cell; most differences between hardening steps are
-  within noise.
+\item \textbf{Small sample.} Five to twenty runs per cell; most differences between hardening
+  steps are within noise.
 \item \textbf{Small benchmark.} Two VM real hosts and five decoys, all built by us; H4 is a twin
   of one of the real hosts, which helps the twin-vs-original comparison but not generality.
-\item \textbf{Two model families at most.} qwen3 8B/14B, plus llama3.1:8b if its runs finish.
-  Larger commercial models were not tested.
+\item \textbf{Two model families.} qwen3 8B/14B and llama3.1 8B, all small open-weight
+  models. Larger commercial models were not tested.
 \item \textbf{One auditor design.} Real attacker agents may use more commands, longer budgets or
   different prompts. Our allowlist blocks some checks (such as \cmd{ssh -Q cipher}) an attacker
   would run.
