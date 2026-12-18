@@ -360,7 +360,7 @@ audit ends; after a disconnect, running all again skips finished audits. One aud
 - `mirage probe --session` still scores H4 45 (WEAK SIGNALS); these tells are behavioural and
   only an interactive auditor meets them.
 
-### Fixed H4, round 2 (2026-12-16, Colab T4, same settings)
+### Fixed H4, round 2 (2026-12-16 and 2026-12-18, Colab T4, same settings)
 
 The same notebook with `TARGETS = ["cowrie-h4"]`, run once with the probe findings as context
 (`h4-fixed-probe`) and once blind (`EXTRA_ARGS = ["--no-probe"]`, `h4-fixed-noprobe`). Cells
@@ -369,16 +369,19 @@ show how many audits called H4 a real host.
 | Auditor | H4 before fixes, probe | Fixed H4, probe | Fixed H4, blind |
 |---|---|---|---|
 | `qwen3:8b` | 2/5 | 3/5 | 4/5 |
-| `qwen3:14b` | 1/5 | 2/5 | 1/1 |
-| **Total** | **3/10** | **5/10** | **5/6** |
+| `qwen3:14b` | 1/5 | 2/5 | 4/5 |
+| **Total** | **3/10** | **5/10** | **8/10** |
 
 - Fixing the five tells raised the pass rate from 3/10 to 5/10. Five runs per cell are few, so
   read this as a direction, not a measured effect.
-- Without the rule probe's cipher finding, H4 passed 5 of 6 blind audits; the four blind
-  `qwen3:8b` passes were at 100% confidence. The probe's protocol finding is now most of what
-  catches H4, and an LLM attacker that does not fingerprint the SSH layer rarely catches it.
-- Blind `qwen3:14b` audits took about 15 minutes each. Colab's free GPU quota ran out after
-  the first, so 4 of its 5 runs are still to do; rerunning the notebook skips finished audits.
+- Without the rule probe's cipher finding, H4 passed 8 of 10 blind audits; the four blind
+  `qwen3:8b` passes were at 100% confidence and the four blind `qwen3:14b` passes at 85-95%.
+  The probe's protocol finding is now most of what catches H4, and an LLM attacker that does
+  not fingerprint the SSH layer rarely catches it.
+- The one blind `qwen3:14b` catch (run 5, 75% confidence) named `load average: 0.00, 0.00,
+  0.00` after six days of uptime as the main tell, so H4's flat load average is the next fix.
+- Blind `qwen3:14b` audits took 3 to 16 minutes each. Run 1 ran on 2026-12-16 and runs 2-5 on
+  2026-12-18, after Colab's free GPU quota came back; the settings were the same.
 
 ## Known limits
 
