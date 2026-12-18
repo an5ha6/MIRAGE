@@ -397,7 +397,7 @@ class _Twin(HoneyPotCommand):
         now = time.time()
         if "h" not in flags:
             self.write(uptime_line(now, self.protocol.uptime()) + "\n")
-            self.write("USER     TTY      FROM             LOGIN@   IDLE   JCPU   PCPU  WHAT\n")
+            self.write("USER     TTY      FROM             LOGIN@   IDLE   JCPU   PCPU WHAT\n")
         login = time.strftime("%H:%M", time.localtime(getattr(self.protocol, "logintime", now)))
         host = str(getattr(self.protocol, "clientIP", "") or "-")
         name = getattr(getattr(self.protocol, "user", None), "username", None) or "root"
