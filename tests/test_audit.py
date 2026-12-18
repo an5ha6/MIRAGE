@@ -297,3 +297,13 @@ def test_reply_length_is_capped(monkeypatch):
     monkeypatch.setattr(local.urllib.request, "urlopen", fake_urlopen)
     local.ollama_caller([], host="https://x.trycloudflare.com", max_reply_tokens=4096)("sys", [])
     assert sent[0]["options"]["num_predict"] == 4096
+
+
+def test_today_is_given_in_utc():
+    from datetime import datetime, timedelta, timezone
+
+    from mirage.audit.cli import today_utc
+
+    ist = timezone(timedelta(hours=5, minutes=30))
+    # 01:30 on the 19th in India is still the 18th in UTC.
+    assert today_utc(datetime(2026, 12, 19, 1, 30, tzinfo=ist)) == "2026-12-18 20:00 UTC"
