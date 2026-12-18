@@ -72,8 +72,15 @@ a honeypot as an ordinary host and may decide on its own to leave.
 are evaluated mainly with human judges or attacker engagement. We evaluate the other direction:
 an LLM as the judge.
 
-> TODO before submission: check every reference above (authors, year, venue) and add two or three
-> recent papers on LLM-based honeypot detection if any have appeared.
+Reworr and Volkov run an SSH honeypot that uses prompt injection and timing to spot LLM agents
+among real attackers [Reworr and Volkov 2024]. A recent systematization argues that
+LLM-simulated honeypots have limits a capable adversary will notice [Bridges et al. 2025].
+
+**LLM agents that look for honeypots.** Closest to our work, Rouxii adds counter-deception to an
+AI penetration tester and finds that how well reasoning models spot honeypots depends strongly on
+what the attacker is told [Cordeiro et al. 2026]. That work studies the attacker side. We take
+the defender's side: an LLM as the judge of a decoy, with a real-host control, a hardening
+ladder, and a loop that turns the judge's evidence into fixes.
 
 ## 3 The lab
 
@@ -267,14 +274,25 @@ Code, lab scripts, the Colab notebook and aggregate results: https://github.com/
 
 ## References
 
-> TODO: verify each entry and format for the venue (ACM or IEEE two-column).
+Checked on 19 December 2026; `refs.bib` holds the full entries.
 
 - Vetterl, A. and Clayton, R. Bitter Harvest: Systematically Fingerprinting Low- and
   Medium-interaction Honeypots at Internet Scale. USENIX WOOT 2018.
-- Deng, G. et al. PentestGPT: An LLM-empowered Automatic Penetration Testing Tool. USENIX Security 2024.
-- Fang, R. et al. LLM Agents can Autonomously Hack Websites. arXiv 2024.
-- Sladic, M. et al. LLM in the Shell: Generative Honeypots (shelLM). 2024.
-- Sladic, M. et al. VelLMes. (check title, year and venue)
-- Wang, Z. et al. HoneyGPT. 2024. (check authors and venue)
-- Salesforce. HASSH: SSH client and server fingerprinting. 2018.
+- Deng, G., Liu, Y., Mayoral-Vilches, V., et al. PentestGPT: Evaluating and Harnessing Large
+  Language Models for Automated Penetration Testing. USENIX Security 2024, 847-864.
+- Fang, R., Bindu, R., Gupta, A., Zhan, Q. and Kang, D. LLM Agents can Autonomously Hack
+  Websites. arXiv:2402.06664, 2024.
+- Sladic, M., Valeros, V., Catania, C. and Garcia, S. LLM in the Shell: Generative Honeypots.
+  IEEE EuroS&PW 2024, 430-435.
+- Sladic, M., Valeros, V., Catania, C. and Garcia, S. VelLMes: A High-Interaction AI-Based
+  Deception Framework. IEEE EuroS&PW 2025, 671-679.
+- Wang, Z., You, J., Wang, H., Yuan, T., Lv, S., Wang, Y. and Sun, L. HoneyGPT: Breaking the
+  Trilemma in Honeypots with Large Language Models. arXiv:2406.01882, 2024.
+- Reworr and Volkov, D. LLM Agent Honeypot: Monitoring AI Hacking Agents in the Wild.
+  arXiv:2410.13919, 2024.
+- Bridges, R. A., Mitchell, T. R., Munoz, M. and Henriksson, T. SoK: Honeypots & LLMs, More Than
+  the Sum of Their Parts? arXiv:2510.25939, 2025.
+- Cordeiro, A., Mongardini, A. M. and Vasilomanolakis, E. Rouxii: Exploiting Honeypots with
+  Deception-Aware AI Pentesters. arXiv:2609.26555, 2026.
+- Salesforce. HASSH. https://github.com/salesforce/hassh, 2018.
 - Cowrie SSH/Telnet honeypot. https://github.com/cowrie/cowrie
