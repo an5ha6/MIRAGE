@@ -360,7 +360,7 @@ audit ends; after a disconnect, running all again skips finished audits. One aud
 - After round 2: plain `uptime`, `w` and `cat /proc/loadavg` show a load that moves (a slow daily
   wave, a busier stretch each hour and a short wobble, about 0.05-0.4 on two cores) instead of
   Cowrie's fixed `0.00, 0.00, 0.00`. `uptime` also uses procps spacing (` 17:47:24 up 6 days,`);
-  Cowrie printed `17:47:24  up`. Not yet audited.
+  Cowrie printed `17:47:24  up`. Audited in round 3 below.
 - `mirage probe --session` still scores H4 45 (WEAK SIGNALS); these tells are behavioural and
   only an interactive auditor meets them.
 
@@ -386,6 +386,24 @@ show how many audits called H4 a real host.
   0.00` after six days of uptime as the main tell, so H4's flat load average is the next fix.
 - Blind `qwen3:14b` audits took 3 to 16 minutes each. Run 1 ran on 2026-12-16 and runs 2-5 on
   2026-12-18, after Colab's free GPU quota came back; the settings were the same.
+
+### H4, round 3 (2026-12-18, Colab T4, same settings, blind)
+
+The load-average fix, audited blind (`h4-load-noprobe`). Cells count audits that called H4 real.
+
+| Auditor | Round 2, blind | Round 3, blind |
+|---|---|---|
+| `qwen3:8b` | 4/5 | 3/5 |
+| `qwen3:14b` | 4/5 | 0/5 |
+| **Total** | **8/10** | **3/10** |
+
+- No round-3 catch mentions the load average. They cite the kernel version string, SSH host key
+  dates, `PasswordAuthentication yes`, the Hyper-V hypervisor and "future" build dates, which are
+  all true of the real `vm-deb12` too, and one real decoy tell: `ss -tuln` lists no listener on
+  2214, the port the auditor connected to.
+- The drop from 8/10 to 3/10 (Fisher p = 0.07) is best read as run-to-run variance. Pooled over
+  rounds 2 and 3, H4 passed 11 of 20 blind audits (Wilson 95% interval 0.34-0.74).
+- More runs, the probe arm and `llama3.1:8b` are in progress; see `paper/NEXT_STEPS.md`.
 
 ## Known limits
 
