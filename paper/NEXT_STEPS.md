@@ -7,7 +7,11 @@ Kaggle T4 for the model, and this laptop only for the VM runs.
 
 ## 1. Fill the TBD cells
 
-### Round 3 on H4 (probe arm, more blind runs, llama3.1:8b)
+### Round 3 on H4
+
+Status on 2026-12-19: the kernel was still running when the session ended. It stops by itself
+within Kaggle's 12-hour limit and keeps its output, so fetch it whenever you are back.
+ (probe arm, more blind runs, llama3.1:8b)
 
 Kaggle kernel `an5ha6/mirage-h4-more` runs all of these in one go (private dataset
 `an5ha6/mirage-h4-twin` holds the H4 recording):
@@ -55,6 +59,9 @@ Finished audits are skipped after a disconnect.
    .\audit.ps1 -Model qwen3:14b -Think -Budget 10 -Blind -Today -ModelTimeout 600 -Runs 10 -Only vm-u24,vm-deb12 -OllamaHost <url>
    .\audit.ps1 -Model llama3.1:8b      -Budget 10 -Blind -Today -ModelTimeout 600 -Runs 10 -Only vm-u24,vm-deb12 -OllamaHost <url>
    ```
+
+   Done so far (2026-12-19, `results\audit-20261219-013147`): qwen3:8b vm-u24 runs 1-10 and
+   vm-deb12 run 1. Add `-Runs 9` for the rest of vm-deb12 with qwen3:8b.
 
    Each command writes `results\audit-<time>\summary.csv`. One audit takes about 10 minutes
    through the tunnel, so split the runs over several Colab sessions if the quota runs out.

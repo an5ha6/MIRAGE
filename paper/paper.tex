@@ -222,7 +222,7 @@ do, since they were recorded from a real Debian~12 host.
 \subsection{Real hosts: the false-positive problem}
 
 \begin{table}[t]
-\caption{Real hosts judged correctly.}
+\caption{Real hosts judged correctly. $^{*}$Partial: vm-u24 6/10, vm-deb12 1/1.}
 \label{tab:real}
 \small
 \begin{tabular}{@{}lcc@{}}
@@ -232,7 +232,7 @@ Configuration & qwen3:8b & qwen3:14b \\
 WSL hosts, probe, no date & 3/15 & 2/15 \\
 VM hosts, probe, no date & 6/10 & 2/10 \\
 VM hosts, probe, date & 7/10 & 5/10 \\
-VM hosts, blind, date (UTC) & \tbd & \tbd \\
+VM hosts, blind, date (UTC) & 7/11$^{*}$ & \tbd \\
 \bottomrule
 \end{tabular}
 \end{table}

@@ -174,7 +174,7 @@ they do, since they were recorded from a real Debian 12 host.
 | WSL real hosts, no date | 3/15 | 2/15 |
 | VM real hosts, probe, no date | 6/10 | 2/10 |
 | VM real hosts, probe, date | 7/10 | 5/10 |
-| VM real hosts, blind, date (UTC) | TBD | TBD |
+| VM real hosts, blind, date (UTC) | 7/11 (partial: vm-u24 6/10, vm-deb12 1/1) | TBD |
 
 - **Lab artefacts.** 22 of the 25 WSL misses cite the WSL kernel string or Microsoft paths. The
   auditor is right that these are not ordinary servers, so WSL hosts are unusable as real-host
