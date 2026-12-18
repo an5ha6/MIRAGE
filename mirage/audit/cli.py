@@ -20,6 +20,12 @@ commands on them. Only audit systems you own or have written permission to test
 (for example your own honeypots and lab hosts). Re-run with --authorized to confirm."""
 
 
+def today_utc(now: datetime | None = None) -> str:
+    """Date and time in UTC for --today. A local date runs a day ahead of a UTC host east of
+    Greenwich after local midnight, and the auditor then reads the host's clock as wrong."""
+    return (now or datetime.now(timezone.utc)).astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+
+
 def parse_args(argv: list[str]) -> argparse.Namespace:
     p = argparse.ArgumentParser(
         prog="mirage audit",
@@ -47,7 +53,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     p.add_argument("--audit-timeout", type=float, default=1800.0,
                    help="Seconds one target's audit may take before it stops with no verdict (default 1800)")
     p.add_argument("--today", action="store_true",
-                   help="Tell the model today's date (local date of this machine)")
+                   help="Tell the model today's date and time in UTC")
     p.add_argument("--no-probe", action="store_true",
                    help="Do not give the agent mirage probe findings first (blind audit)")
     p.add_argument("--timeout", type=float, default=8.0, help="Per-command SSH timeout in seconds (default 8)")
@@ -135,7 +141,7 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"\n== auditing {name}", flush=True)
             res = agent.run_audit(name, runner, call, model=args.model, effort=args.effort,
                                   probe_summary=summary, on_step=log,
-                                  today=datetime.now().date().isoformat() if args.today else None,
+                                  today=today_utc() if args.today else None,
                                   time_limit=args.audit_timeout)
             entry = res.to_dict()
             entry["probe_score"] = score

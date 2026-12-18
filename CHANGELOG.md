@@ -20,6 +20,7 @@
 - `research/testbed/colab/audit_colab.ipynb`: runs Ollama, the Cowrie decoys H0-H4 and the auditor in one Colab runtime over `127.0.0.1`, saving results to Google Drive and resuming after a disconnect.
 - H4 expands unquoted globs, answers `who -b`/`-r`, `uptime -s`/`-p` and `timedatectl` from its boot time, re-dates recorded `ps` start times, and lays out `ls` output as coreutils does (one name per line into a pipe). These were the tells the Colab audit found.
 - H4's `uptime`, `w` and `/proc/loadavg` show a load average that changes over time instead of Cowrie's fixed 0.00, and `uptime` uses procps spacing. A blind audit named the flat load as its tell.
+- `mirage audit --today` gives the date and time in UTC. It gave the local date, which runs a day ahead of a UTC host after local midnight east of Greenwich, and auditors read that as a host with a wrong clock.
 - `audit_colab.ipynb` takes `EXTRA_ARGS` for extra `mirage audit` flags, such as `--no-probe` for a blind audit.
 
 ## 0.3.0 - 2026-12-08
